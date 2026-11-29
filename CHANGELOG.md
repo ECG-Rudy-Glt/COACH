@@ -3,6 +3,10 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/) (pre-1.0: minor versions may break).
 
 ## [Unreleased]
+### Security
+- Container image scanned with Trivy in CI (a CRITICAL vulnerability with a fix fails the build) and release images signed keyless with cosign; verification command in [SECURITY.md](SECURITY.md#verifying-the-container-image).
+- `certifi` raised to 2026.10.18 (2026.7.22, pulled in transitively, was flagged CRITICAL).
+
 ### Fixed
 - Gemini catalog: default models moved off `gemini-2.5-flash`/`gemini-2.5-pro` (shutdown announced for 1 December 2026) to `gemini-3.8-flash` (main) and `gemini-3.5-flash-lite` (fast); model list and desktop guides updated, `gemini-2.0-flash` (already shut down) removed.
 

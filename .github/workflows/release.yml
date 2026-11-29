@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write   # keyless cosign signature (GitHub OIDC identity)
 
 jobs:
   image:
@@ -29,10 +30,18 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
-      - uses: docker/build-push-action@v7
+      - id: build
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64,linux/arm64
+      - uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
+        with:
+          cosign-release: v3.1.4
+      # Keyless signature of the pushed digest, recorded in the public Rekor log.
+      # Verify with the command in SECURITY.md.
+      - name: Sign the image
+        run: cosign sign --yes "ghcr.io/ecg-rudy-glt/coach@${{ steps.build.outputs.digest }}"
