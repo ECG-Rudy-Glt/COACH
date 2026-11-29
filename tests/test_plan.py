@@ -139,7 +139,7 @@ def test_plan_api_generate_read_log_and_regenerate_keeps_current_week():
         lower = [s for s in repo.list_sessions(uid, date.today(), date.today() + timedelta(days=21)) if s["kind"] == "strength_lower"]
         names = [sl["exercise"]["name"] for s in lower for sl in s["details"]["slots"] if "exercise" in sl]
         assert names and not any(x in n.lower() for n in names for x in ("lunge", "split squat", "full squat"))  # S2 : genou déclaré
-        sid = plan["sessions"][0]["id"]
+        sid = c.get(f"/users/{uid}/plan", params={"weeks": 2}).json()["sessions"][0]["id"]  # relu : la régénération recrée les séances futures (toutes, un dimanche)
         done = c.patch(f"/users/{uid}/plan/sessions/{sid}", json={"status": "done", "logged": {"rpe": 6, "note": "ok"}}).json()
         assert done["status"] == "done" and done["logged"]["rpe"] == 6
         before = {s["id"] for s in c.get(f"/users/{uid}/plan").json()["sessions"] if s["day"] <= date.today().isoformat()}

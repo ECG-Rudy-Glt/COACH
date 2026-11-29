@@ -16,6 +16,16 @@ Out of scope: vulnerabilities in third-party services (LLM providers, Garmin), i
 
 Only the latest release and `main` receive security fixes while the project is pre-1.0.
 
+## Verifying the container image
+
+Release images on `ghcr.io/ecg-rudy-glt/coach` are signed keyless with [cosign](https://docs.sigstore.dev/) by the release workflow, and every CI build is scanned with Trivy (a fixable CRITICAL vulnerability fails the build). To check an image before running it:
+
+```sh
+cosign verify ghcr.io/ecg-rudy-glt/coach:latest \
+  --certificate-identity-regexp '^https://github.com/ECG-Rudy-Glt/COACH/.github/workflows/release.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Hardening your own install
 
 See [docs/security.md](docs/security.md) and [docs/exposure.md](docs/exposure.md).
