@@ -17,7 +17,7 @@ def week_view(repo: Repo, user_id: int, day: date) -> dict[str, Any]:
     weighted: dict[str, float] = {}
     primary: dict[str, float] = {}
     counted, unknown, sessions = 0, [], 0
-    for s in repo.list_sessions(user_id, start, end):
+    for s in repo.list_sessions(user_id, start, start + timedelta(days=7)):  # borne de fin exclue : le dimanche compte
         if s["status"] != "done" or not G.is_strength(s["kind"]):
             continue
         w, p, n, u = G.session_volume(s.get("logged"), resolve)

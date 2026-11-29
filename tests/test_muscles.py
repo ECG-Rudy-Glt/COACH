@@ -123,6 +123,17 @@ def test_isolation_and_auth(env):
     assert TestClient(app).get(f"/users/{uid}/stats/muscles").status_code == 401
 
 
+def test_week_view_counts_sunday_sessions(env):
+    c, _, uid = env
+    monday = G.monday(TODAY) - timedelta(days=14)
+    add(c, uid, [{"name": "Bench Press", "sets": sets(3)}], day=monday)
+    add(c, uid, [{"name": "Bench Press", "sets": sets(2)}], day=monday + timedelta(days=6))
+    add(c, uid, [{"name": "Bench Press", "sets": sets(7)}], day=monday + timedelta(days=7))
+    d = c.get(f"/users/{uid}/stats/muscles", params={"week": monday.isoformat()}).json()
+    assert d["sessions"] == 2 and d["week_end"] == (monday + timedelta(days=6)).isoformat()
+    assert {r["group"]: r for r in d["rows"]}["chest"]["sets"] == 5
+
+
 def test_week_view_sums_sessions_and_ignores_other_weeks_and_endurance(env):
     c, _, uid = env
     monday = G.monday(TODAY)
