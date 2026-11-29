@@ -67,7 +67,7 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@v2.7.7
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: desktop/src-tauri
           key: ${{ matrix.target }}
@@ -153,7 +153,7 @@ jobs:
           ls -l dist-out
           [ -n "$(ls -A dist-out)" ]
 
-      - uses: actions/upload-artifact@v4.4.3
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: installateurs-${{ runner.os }}-${{ matrix.target || 'defaut' }}
           path: dist-out/*
@@ -168,7 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4.1.8
+      - uses: actions/download-artifact@v8.0.2
         with:
           path: assets
           pattern: installateurs-*
@@ -190,7 +190,7 @@ jobs:
           sha256sum -- $(ls | grep -v '^SHA256SUMS.txt$') > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4.4.3
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-assets
           path: assets/*
@@ -205,7 +205,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4.1.8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-assets
           path: assets
