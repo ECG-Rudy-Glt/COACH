@@ -411,11 +411,15 @@ def _stop_plan(repo, uid):
     repo.add_sessions(uid, [session(TODAY - timedelta(days=22)), session(TODAY - timedelta(days=24), "run_long", 65)])
 
 
-def test_context_drops_old_reviews_and_past_goals_and_flags_a_stopped_plan(ctx):
+def test_context_drops_old_reviews_and_past_goals_and_flags_a_stopped_plan(ctx, monkeypatch):
     c, uid, repo, llm = ctx
     old = repo.add_memory(uid, "weekly_review", (None, None), "À 2 semaines du trail 16 km (6 décembre).", {})
-    old["created_at"] -= timedelta(days=25)
     repo.add_memory(uid, "weekly_review", (None, None), "Bilan récent.", {})
+    real = repo.list_memory
+
+    def aged(user_id, kind, limit):  # le bilan du trail date de 25 jours, quel que soit le stockage (mémoire, SQLite, Postgres)
+        return [{**m, "created_at": m["created_at"] - timedelta(days=25)} if m["id"] == old["id"] else m for m in real(user_id, kind, limit)]
+    monkeypatch.setattr(repo, "list_memory", aged)
     repo.create_goal(uid, {"title": "Trail 16 km", "kind": "event", "target_date": TODAY - timedelta(days=8), "priority": "principal", "details": {}})
     ctx_now = service.build_context(repo, uid, TODAY)
     assert [m["resume"] for m in ctx_now["bilans_precedents"]] == ["Bilan récent."]
