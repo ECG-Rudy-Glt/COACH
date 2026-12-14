@@ -403,3 +403,41 @@ def test_chat_without_proposals_stays_plain(ctx):
     llm.out = {"reply": "Tout va bien.", "motivation": "ok", "remember": "", "proposals": "n'importe quoi", "replan": "oui"}
     meta = c.post(f"/users/{uid}/coach/chat", json={"message": "Salut"}).json()["messages"][1]["meta"]
     assert "proposals" not in meta and "replan" not in meta
+
+
+def _stop_plan(repo, uid):
+    """Le plan s'est arrêté il y a trois semaines : plus aucune séance depuis."""
+    repo.delete_planned_from(uid, TODAY - timedelta(days=30))
+    repo.add_sessions(uid, [session(TODAY - timedelta(days=22)), session(TODAY - timedelta(days=24), "run_long", 65)])
+
+
+def test_context_drops_old_reviews_and_past_goals_and_flags_a_stopped_plan(ctx):
+    c, uid, repo, llm = ctx
+    old = repo.add_memory(uid, "weekly_review", (None, None), "À 2 semaines du trail 16 km (6 décembre).", {})
+    old["created_at"] -= timedelta(days=25)
+    repo.add_memory(uid, "weekly_review", (None, None), "Bilan récent.", {})
+    repo.create_goal(uid, {"title": "Trail 16 km", "kind": "event", "target_date": TODAY - timedelta(days=8), "priority": "principal", "details": {}})
+    ctx_now = service.build_context(repo, uid, TODAY)
+    assert [m["resume"] for m in ctx_now["bilans_precedents"]] == ["Bilan récent."]
+    assert ctx_now["objectifs"] == [] and ctx_now["objectifs_echus"][0]["title"] == "Trail 16 km"
+    assert "suivi_interrompu" not in ctx_now  # des séances sont prévues cette semaine
+    _stop_plan(repo, uid)
+    assert service.build_context(repo, uid, TODAY)["suivi_interrompu"]["derniere_seance_planifiee"] == (TODAY - timedelta(days=22)).isoformat()
+
+
+def test_stopped_plan_sends_a_restart_mail_and_push_without_the_model(ctx):
+    from app.coach import notify
+
+    c, uid, repo, llm = ctx
+    _digest_setup(repo, uid)
+    _stop_plan(repo, uid)
+    repo.create_goal(uid, {"title": "Trail 16 km", "kind": "event", "target_date": TODAY - timedelta(days=8), "priority": "principal", "details": {}})
+    stub = StubNotifier()
+    assert notify.weekly_digest(repo, llm, stub, uid, TODAY) is True
+    to, subject, text = stub.mails[0]
+    assert subject == "Votre plan est en pause" and (TODAY - timedelta(days=22)).strftime("%d/%m") in text and "- Trail 16 km" in text
+    assert llm.prompts == []  # aucun conseil de cycle inventé par le modèle
+    n = FakeNotifier()
+    _prefs(repo, uid)
+    llm.fail = True
+    assert notify.checkin(repo, llm, n, uid, TODAY) == "plan_à_relancer" and "pause" in n.sent[0][2]

@@ -1839,5 +1839,11 @@
  "{title}, dans {n} jours": "{title}, in {n} days",
  "Voir la séance": "View session",
  "Objectif : {pct} % du temps écoulé": "Goal: {pct}% of the time elapsed",
- "Continuer": "Continue"
+ "Continuer": "Continue",
+ "Votre plan est en pause": "Your plan is paused",
+ "Plus aucune séance n'est prévue. Ouvrez le coach et générez la semaine : il reprendra là où vous en êtes.": "No session is planned any more. Open the coach and generate the week: it will pick up where you are.",
+ "Votre plan n'a plus de séance depuis le {x}.": "Your plan has had no session since {x}.",
+ "Ouvrez le coach et générez la semaine : le cycle reprend là où il en était, ou repart de zéro après une longue pause.": "Open the coach and generate the week: the cycle picks up where it was, or starts over after a long break.",
+ "Échéances passées à mettre à jour dans l'onglet Objectifs :": "Past deadlines to update in the Goals tab:",
+ "Activités enregistrées par la montre cette semaine : {x}.": "Activities recorded by the watch this week: {x}."
 }
