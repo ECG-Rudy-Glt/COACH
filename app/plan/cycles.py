@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from typing import Any
 
+RETURN_WEEKS = 2  # G22 : semaines de reprise avant le premier bloc, après un arrêt
+RETURN_AFTER_DAYS = 28  # G22 : arrêt à partir duquel la reprise s'applique
 MAX_GAP_WEEKS = 8  # au-delà d'une pause aussi longue, un nouveau cycle démarre
 
 MACRO = {
@@ -62,9 +64,12 @@ class Cycle:
     weeks_to_event: int | None
     weeks_to_target: int | None = None  # objectif de performance (trajectoire) ; None sans objectif de ce type
     target: str | None = None  # date ISO de cet objectif : permet de projeter les phases futures
+    intro: bool = False  # semaine de reprise qui précède le premier bloc (G22)
 
     @property
     def label(self) -> str:
+        if self.intro:
+            return "Reprise en douceur"
         week = f"Bloc {self.block_no} · semaine {self.week_in_block}/{self.block_len}"
         return week + (" (allégée)" if self.deload else "")
 
@@ -81,11 +86,21 @@ def cycle_for(monday: date, anchor: date, block_len: int, weeks_to_event: int | 
     macro = target_phase(weeks_to_target) if (weeks_to_target is not None and not event_near) else macro_phase(weeks_to_event)
     deload = wib == block_len - 1 and macro not in ("taper", "race")  # l'affûtage remplace la semaine allégée
     return Cycle(anchor.isoformat(), idx // block_len + 1, wib + 1, block_len, deload, macro, weeks_to_event,
-                 weeks_to_target, target.isoformat() if target else None)
+                 weeks_to_target, target.isoformat() if target else None, monday < anchor)
 
 
 def _monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
+
+
+def return_anchor(last_done: date | None, monday0: date) -> date | None:
+    """G22 : après au moins 4 semaines sans course ni musculation, nouveau cycle dont le premier bloc commence après 2 semaines de reprise.
+
+    None : pas d'arrêt, ou aucun historique (un débutant n'est pas en reprise). Les semaines d'avant l'ancre sont reconnues par `Cycle.intro`.
+    """
+    if last_done is None or (monday0 - last_done).days < RETURN_AFTER_DAYS:
+        return None
+    return monday0 + timedelta(weeks=RETURN_WEEKS)
 
 
 def continue_anchor(existing: list[dict[str, Any]], block_len: int, monday0: date) -> date | None:

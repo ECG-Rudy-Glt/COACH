@@ -3,6 +3,9 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+DEFAULT_PREFS: dict[str, Any] = {"ntfy_topic": None, "email": None, "push_enabled": False, "email_enabled": False,
+                                 "reminders_enabled": False, "reminder_lead_min": 45, "session_times": {}, "calendar_token_hash": None}
+
 
 class ChatMemory:
     def _chat(self) -> tuple[list[dict[str, Any]], dict[int, dict[str, Any]], list[dict[str, Any]]]:
@@ -21,7 +24,7 @@ class ChatMemory:
         return [m for m in self._chat()[0] if m["user_id"] == user_id][-limit:]
 
     def get_prefs(self, user_id: int) -> dict[str, Any]:
-        return self._chat()[1].get(user_id) or {"user_id": user_id, "ntfy_topic": None, "email": None, "push_enabled": False, "email_enabled": False}
+        return self._chat()[1].get(user_id) or {"user_id": user_id, **DEFAULT_PREFS}
 
     def set_prefs(self, user_id: int, prefs: dict[str, Any]) -> dict[str, Any]:
         self._chat()[1][user_id] = {**self.get_prefs(user_id), **prefs, "user_id": user_id}
@@ -29,6 +32,12 @@ class ChatMemory:
 
     def list_notify_users(self) -> list[int]:
         return [u for u, p in self._chat()[1].items() if p["push_enabled"] or p["email_enabled"]]
+
+    def list_reminder_users(self) -> list[int]:
+        return [u for u, p in self._chat()[1].items() if p["reminders_enabled"]]
+
+    def find_calendar_user(self, token_hash: str) -> int | None:
+        return next((u for u, p in self._chat()[1].items() if p["calendar_token_hash"] == token_hash), None)
 
     def add_notify_log(self, user_id: int, kind: str, channel: str, title: str, body: str, ok: bool, error: str | None) -> None:
         self._chat()[2].append({"user_id": user_id, "kind": kind, "channel": channel, "title": title, "body": body, "ok": ok, "error": error,
@@ -68,19 +77,32 @@ class ChatPostgres:
     def get_prefs(self, user_id: int) -> dict[str, Any]:
         with self._conn() as c:
             row = c.execute("SELECT * FROM notify_prefs WHERE user_id = %s", (user_id,)).fetchone()
-        return row or {"user_id": user_id, "ntfy_topic": None, "email": None, "push_enabled": False, "email_enabled": False}
+        return row or {"user_id": user_id, **DEFAULT_PREFS}
 
     def set_prefs(self, user_id: int, prefs: dict[str, Any]) -> dict[str, Any]:
         cur = {**self.get_prefs(user_id), **prefs}
         with self._conn() as c:
-            return c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled) VALUES (%s, %s, %s, %s, %s) "
+            return c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, reminders_enabled, reminder_lead_min, session_times, calendar_token_hash) "
+                             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s) "
                              "ON CONFLICT (user_id) DO UPDATE SET ntfy_topic = EXCLUDED.ntfy_topic, email = EXCLUDED.email, "
-                             "push_enabled = EXCLUDED.push_enabled, email_enabled = EXCLUDED.email_enabled, updated_at = now() RETURNING *",
-                             (user_id, cur["ntfy_topic"], cur["email"], cur["push_enabled"], cur["email_enabled"])).fetchone()
+                             "push_enabled = EXCLUDED.push_enabled, email_enabled = EXCLUDED.email_enabled, reminders_enabled = EXCLUDED.reminders_enabled, "
+                             "reminder_lead_min = EXCLUDED.reminder_lead_min, session_times = EXCLUDED.session_times, calendar_token_hash = EXCLUDED.calendar_token_hash, "
+                             "updated_at = now() RETURNING *",
+                             (user_id, cur["ntfy_topic"], cur["email"], cur["push_enabled"], cur["email_enabled"], cur["reminders_enabled"], cur["reminder_lead_min"],
+                              json.dumps(cur["session_times"]), cur["calendar_token_hash"])).fetchone()
 
     def list_notify_users(self) -> list[int]:
         with self._conn() as c:
             return [r["user_id"] for r in c.execute("SELECT user_id FROM notify_prefs WHERE push_enabled OR email_enabled").fetchall()]
+
+    def list_reminder_users(self) -> list[int]:
+        with self._conn() as c:
+            return [r["user_id"] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled").fetchall()]
+
+    def find_calendar_user(self, token_hash: str) -> int | None:
+        with self._conn() as c:
+            row = c.execute("SELECT user_id FROM notify_prefs WHERE calendar_token_hash = %s", (token_hash,)).fetchone()
+        return row["user_id"] if row else None
 
     def add_notify_log(self, user_id: int, kind: str, channel: str, title: str, body: str, ok: bool, error: str | None) -> None:
         with self._conn() as c:

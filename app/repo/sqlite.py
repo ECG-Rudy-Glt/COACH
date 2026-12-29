@@ -21,6 +21,7 @@ from typing import Any
 
 from app.exercises.models import Exercise, Media
 from app.questionnaire.models import Fact
+from app.repo.chat import DEFAULT_PREFS
 
 log = logging.getLogger(__name__)
 
@@ -32,12 +33,11 @@ BUSY_TIMEOUT_MS = 10_000
 _DATES = {"day", "target_date", "period_start", "period_end"}
 _TS_UTC = {"created_at", "updated_at", "closed_at", "connected_at", "last_sync_at", "backfilled_at", "observed_at", "recorded_at", "expires_at"}
 _TS_NAIVE = {"started_at"}  # TIMESTAMP sans fuseau côté Postgres
-_JSON = {"details", "logged", "data", "meta", "analysis", "splits", "sources", "muscles_primary", "muscles_secondary", "equipment", "rules", "notes",
+_JSON = {"session_times", "details", "logged", "data", "meta", "analysis", "splits", "sources", "muscles_primary", "muscles_secondary", "equipment", "rules", "notes",
          "t", "dist", "hr", "speed", "alt", "cad", "power"}
-_BOOLS = {"is_main", "ok", "push_enabled", "email_enabled"}
+_BOOLS = {"is_main", "reminders_enabled", "ok", "push_enabled", "email_enabled"}
 STREAM_FIELDS = ("n", "duration_s", "t", "dist", "hr", "speed", "alt", "cad", "power", "splits")
 _STREAM_ARRAYS = ("t", "dist", "hr", "speed", "alt", "cad", "power")
-_DEFAULT_PREFS = {"ntfy_topic": None, "email": None, "push_enabled": False, "email_enabled": False}
 
 
 def sqlite_path(url: str) -> str:
@@ -613,7 +613,7 @@ class SqliteRepo:
 
     @staticmethod
     def _prefs(c: sqlite3.Connection, user_id: int) -> dict[str, Any]:
-        return _row(c.execute("SELECT * FROM notify_prefs WHERE user_id = ?", (user_id,))) or {"user_id": user_id, **_DEFAULT_PREFS}
+        return _row(c.execute("SELECT * FROM notify_prefs WHERE user_id = ?", (user_id,))) or {"user_id": user_id, **DEFAULT_PREFS}
 
     def get_prefs(self, user_id: int) -> dict[str, Any]:
         with self._tx(write=False) as c:
@@ -622,14 +622,26 @@ class SqliteRepo:
     def set_prefs(self, user_id: int, prefs: dict[str, Any]) -> dict[str, Any]:
         with self._tx() as c:
             cur = {**self._prefs(c, user_id), **prefs}
-            return _row(c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+            return _row(c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, reminders_enabled, reminder_lead_min, session_times, "
+                                  "calendar_token_hash, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                   "ON CONFLICT (user_id) DO UPDATE SET ntfy_topic = excluded.ntfy_topic, email = excluded.email, push_enabled = excluded.push_enabled, "
-                                  "email_enabled = excluded.email_enabled, updated_at = excluded.updated_at RETURNING *",
-                                  (user_id, cur["ntfy_topic"], cur["email"], int(bool(cur["push_enabled"])), int(bool(cur["email_enabled"])), _now())))
+                                  "email_enabled = excluded.email_enabled, reminders_enabled = excluded.reminders_enabled, reminder_lead_min = excluded.reminder_lead_min, "
+                                  "session_times = excluded.session_times, calendar_token_hash = excluded.calendar_token_hash, updated_at = excluded.updated_at RETURNING *",
+                                  (user_id, cur["ntfy_topic"], cur["email"], int(bool(cur["push_enabled"])), int(bool(cur["email_enabled"])), int(bool(cur["reminders_enabled"])),
+                                   cur["reminder_lead_min"], _js(cur["session_times"]), cur["calendar_token_hash"], _now())))
 
     def list_notify_users(self) -> list[int]:
         with self._tx(write=False) as c:
             return [r[0] for r in c.execute("SELECT user_id FROM notify_prefs WHERE push_enabled OR email_enabled")]
+
+    def list_reminder_users(self) -> list[int]:
+        with self._tx(write=False) as c:
+            return [r[0] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled")]
+
+    def find_calendar_user(self, token_hash: str) -> int | None:
+        with self._tx(write=False) as c:
+            row = c.execute("SELECT user_id FROM notify_prefs WHERE calendar_token_hash = ?", (token_hash,)).fetchone()
+        return row[0] if row else None
 
     def add_notify_log(self, user_id: int, kind: str, channel: str, title: str, body: str, ok: bool, error: str | None) -> None:
         with self._tx() as c:

@@ -24,6 +24,8 @@ CAP_TOLERANCE = 1.1  # G6 : la durée d'une séance de musculation est une estim
 LAYOFF_WEEKS = 4  # G8 : nombre de semaines sans course à partir duquel la reprise (G3) s'applique même sans historique mesuré
 RETURN_GROWTH_MAX = 1.15  # G3 : reprise après arrêt, retour au niveau habituel en 4 à 6 semaines
 DELOAD_FACTOR = 0.65  # G2 : semaine allégée (−35 %)
+LED_LONG_SHARE = 0.45  # G23 : part de la sortie longue quand la semaine ne compte que trois courses
+RETURN_LOAD = 0.85  # G22 : charges conseillées pendant la reprise
 KEY = {"run_long", "run_quality", "strength_lower"}
 RUN_ZONES = {"genou", "cheville", "hanche", "tibia", "tendon d'Achille", "mollet", "pied", "ischio-jambiers"}  # S2 : zones qui portent la course
 
@@ -73,6 +75,10 @@ class Profile:
     today: date = field(default_factory=date.today)
     target: dict[str, Any] | None = None  # objectif de performance daté (trajectoire, C11) : {"date", "title", "distance_km", "time_min"}
     level_min: float | None = None  # temps équivalent actuel sur la distance de l'objectif (C10)
+    recent_run_min: float = 0.0  # G27 : meilleure semaine de course récente, en minutes
+    single_day: bool = False  # G26 : « deux séances le même jour ? non »
+    core_sessions: int | None = None  # G25 : séances essentielles de la semaine ; les suivantes sont des bonus
+    strength_ratio: float = 1.0  # G24 : durée réelle / durée estimée des séances de musculation
     target_volume_min: float | None = None  # plafond de volume hebdomadaire de course (minutes) tant que l'objectif est lointain (C12)
 
 
@@ -171,6 +177,11 @@ def build_profile(facts: dict[str, Any], goals: list[dict[str, Any]], today: dat
     p.blocked = _days(facts.get("multisport.blocked_days"))
     p.run_days = _days(facts.get("multisport.preferred_run_days"))
     p.strength_days = _days(facts.get("multisport.preferred_strength_days"))
+    p.recent_run_min = min(max(_num(facts.get("estimate.run_week_min")), 0.0), 1500.0)
+    p.single_day = facts.get("multisport.same_day") == "non"
+    core = _num(facts.get("constraints.core_sessions"))
+    p.core_sessions = max(2, int(core)) if core > 0 else None
+    p.strength_ratio = _num(facts.get("estimate.strength_ratio"), 1.0) or 1.0
     p.weekly_km = min(max(_num(facts.get("running.weekly_km_8w")), 0.0), MAX_WEEKLY_KM)
     p.usual_km = min(max(_num(facts.get("running.weekly_km_12m")), 0.0), MAX_WEEKLY_KM)
     ws = _num(facts.get("running.weeks_since_last_run"), -1)
@@ -256,12 +267,13 @@ def zone_text(p: Profile, level: str) -> str:
     return ", ".join(parts)
 
 
-def weekly_volumes(p: Profile, weeks: int, weeks_to_event: int | None, offset: int = 0, ceiling: float | None = None) -> list[tuple[float, bool, bool]]:
+def weekly_volumes(p: Profile, weeks: int, weeks_to_event: int | None, offset: int = 0, ceiling: float | None = None, fresh: bool = True) -> list[tuple[float, bool, bool]]:
     """Volume de course en minutes par semaine : (minutes, décharge, affûtage). G1, G2, G3, C6.
 
     Le point de départ s'appuie sur l'historique : après un arrêt, on repart à 50 % (≤ 4 semaines d'arrêt) ou 30 % du volume habituel,
     puis on remonte en 4 à 6 semaines jusqu'à ce volume (G3), et ensuite de 8 % par semaine au plus (G1).
     `offset` : rang de la première semaine dans le bloc en cours (le cycle 3+1 continue d'une génération à l'autre, G7).
+    `fresh` : début de cycle. Sinon (G27) la première semaine générée prolonge la meilleure semaine récente au lieu de repartir du volume de départ.
     `ceiling` : plafond de volume visé par la trajectoire (C12) ; sans lui, le volume monterait sans limite tant qu'aucun événement n'est proche.
     """
     pace = p.easy_pace
@@ -277,8 +289,12 @@ def weekly_volumes(p: Profile, weeks: int, weeks_to_event: int | None, offset: i
     else:
         frac = 0.5 if (p.weeks_since_run is not None and p.weeks_since_run <= 4) else 0.3
         start = max(measured, frac * usual, 75 if usual >= 150 else 45)
-    if p.after_break and not layoff and measured >= 0.6 * usual:
+    if fresh and p.after_break and not layoff and measured >= 0.6 * usual:
         start *= 0.5  # arrêt déclaré sans historique mesuré
+    recent = 0.0 if fresh or layoff else p.recent_run_min
+    if recent > 0:
+        step = 1.0 if p.run_injury or p.deload_cycle - 1 == offset % p.deload_cycle else GROWTH_STEP if recent >= usual else min(RETURN_GROWTH_MAX, max(usual / recent, GROWTH_STEP))
+        start = recent * step
     cap = p.weekday_max * (p.days_per_week - 1) + p.weekend_max
     cap_run = min(cap, 600, ceiling) if ceiling else min(cap, 600)
     out: list[tuple[float, bool, bool]] = []
@@ -288,7 +304,7 @@ def weekly_volumes(p: Profile, weeks: int, weeks_to_event: int | None, offset: i
         deload = p.deload_cycle - 1 == (i + offset) % p.deload_cycle and not taper
         if i == 0:
             last_build = min(start, cap_run)
-            v = last_build * DELOAD_FACTOR if deload else last_build
+            v = last_build * (DELOAD_FACTOR if deload else TAPER_FACTOR if taper and recent > 0 else 1)
         elif deload:
             v = last_build * DELOAD_FACTOR
         elif p.run_injury:  # S2 : progression gelée tant que la douleur est déclarée
@@ -415,9 +431,10 @@ def plan_weeks(p: Profile, today: date, weeks: int = 4, start: date | None = Non
     event_near = weeks_to_event is not None and weeks_to_event <= 12  # C9 prime sur la trajectoire (C11) dans les 12 semaines d'un événement
     taper_wte = weeks_to_event if (event_near or weeks_to_target is None) else weeks_to_target
     ceiling = p.target_volume_min if (p.target and not event_near) else None
+    fresh = anchor is None
     anchor = anchor or monday0  # `anchor` : lundi du premier bloc, repris d'une génération à l'autre (G7)
     offset = max(0, (monday0 - anchor).days // 7)
-    vols = weekly_volumes(p, weeks, taper_wte, offset, ceiling) if (p.runs or (p.dedicated and p.hybrid == "hyrox")) else []
+    vols = weekly_volumes(p, weeks, taper_wte, offset, ceiling, fresh) if (p.runs or (p.dedicated and p.hybrid == "hyrox")) else []
     sessions: list[Session] = []
     last_eff: float | None = None  # G11 : volume réellement planifié de la dernière semaine de montée, quand il est inférieur à celui visé
     growth = RETURN_GROWTH_MAX if (p.after_break or (p.weeks_since_run or 0) >= LAYOFF_WEEKS) else GROWTH_STEP
@@ -433,7 +450,8 @@ def plan_weeks(p: Profile, today: date, weeks: int = 4, start: date | None = Non
         guided = bool(p.event and p.runs and p.event["distance_km"] > 0 and wk_to_event is not None and 0 < wk_to_event <= 12)  # C9 dépasse volontairement G1
         if last_eff is not None and not guided:
             budget = min(budget, last_eff * (DELOAD_FACTOR if deload else TAPER_FACTOR if taper else growth))
-        week = _week(p, monday, w, budget, deload, taper, run_priority, cyc)
+        week = _week(p, monday, w, budget, deload, taper, run_priority, cyc, (monday - anchor).days // 7)
+        mark_optional(p, week, run_priority or run_led(p, cyc))
         if vols and not (deload or taper):
             done = _run_total(week)
             last_eff = done if 0 < done < UNDER_DELIVERY * budget else float(max(budget, done))
@@ -441,6 +459,29 @@ def plan_weeks(p: Profile, today: date, weeks: int = 4, start: date | None = Non
             s.details["cycle"] = cyc.as_dict()
         sessions += week
     return [s for s in _around_event(p, sessions) if s.date >= max(today, start or today)]
+
+
+def run_led(p: Profile, cyc: Cycle) -> bool:
+    """G23 : la course mène la semaine du bloc seuil jusqu'au jour d'un objectif chronométré principal."""
+    near = cyc.weeks_to_target is not None and cyc.macro in ("threshold", "specific", "taper", "race")
+    return bool(p.runs and p.target and p.target.get("priority") == "principal" and near)
+
+
+# G25 : ordre dans lequel les séances deviennent des bonus (la première citée cède d'abord)
+BONUS_ORDER = ["run_easy", "strength_upper", "strength_crossfit", "strength_lower", "run_quality", "strength_full", "run_long"]
+BONUS_ORDER_STRENGTH = ["run_long", "run_easy", "run_quality", "strength_crossfit", "strength_upper", "strength_lower", "strength_full"]
+BONUS_NOTE = "Séance bonus (G25) : la semaine est réussie sans elle."
+
+
+def mark_optional(p: Profile, week: list[Session], running_first: bool) -> None:
+    if not p.core_sessions:
+        return
+    order = BONUS_ORDER_STRENGTH if p.facts.get("multisport.priority") == "strength" and not running_first else BONUS_ORDER
+    extra = len(week) - p.core_sessions
+    for s in sorted(week, key=lambda s: (order.index(s.kind) if s.kind in order else 0, -s.date.toordinal()))[:max(extra, 0)]:
+        s.details["optional"] = True
+        s.notes.append(BONUS_NOTE)
+        s.rules.append("G25")
 
 
 def _run_total(week: list[Session]) -> float:
@@ -618,7 +659,8 @@ def _week_dedicated(p: Profile, monday: date, w: int, run_min: float, deload: bo
     return _enforce_caps(p, out)
 
 
-def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper: bool, run_priority: bool, cyc: Cycle) -> list[Session]:
+def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper: bool, run_priority: bool, cyc: Cycle, since: int) -> list[Session]:
+    """`w` : rang de la semaine dans la génération ; `since` : rang depuis le début du cycle (négatif en reprise, G22). Le plan se génère une semaine à la fois."""
     if p.dedicated:
         return _week_dedicated(p, monday, w, run_min, deload, taper, cyc)
     run_min_in = run_min
@@ -632,7 +674,7 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
         return [k for dd, k, _ in placed if dd == d]
 
     def feasible(d: int, kind: str, variant: str = "") -> bool:
-        if d not in avail or len(on(d)) >= 2:
+        if d not in avail or len(on(d)) >= (1 if p.single_day else 2):  # G26
             return False
         if d not in {x[0] for x in placed} and len({x[0] for x in placed}) >= n_days:
             return False
@@ -689,6 +731,8 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
     n_str = min(p.strength_per_week, 3) if p.strength else 0
     if run_priority and p.event and p.event["distance_km"] >= 30:
         n_str = min(n_str, 2)  # décision 3 : sur un long événement la course l'emporte ; un événement court garde la fréquence choisie (jambes en entretien)
+    if run_led(p, cyc):
+        n_str = min(n_str, 2)  # G23
     variants: list[str] = []
     if n_str == 1:
         variants = ["full"]
@@ -696,6 +740,8 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
         variants = ["upper_a", "lower"] if (p.runs or not p.focus_upper) else ["upper_a", "upper_b"]
     elif n_str >= 3:
         variants = ["upper_a", "lower", "upper_b"]
+    if run_led(p, cyc) and cyc.macro == "race" and p.strength:
+        variants = ["upper_a"]  # G23 : pas de jambes la semaine de la course
 
     hy_ev = bool(p.event and p.event.get("hyrox"))
     hy_early = p.after_break and w < 2
@@ -728,8 +774,8 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
             variants.append(v)  # deux séances de musculation ou moins : le conditionnement s'ajoute
     quality_planned = False
     dropped: list[str] = []  # G9 : séance voulue mais sans jour compatible, signalée dans les notes de la semaine
-    quality_ok = (p.runs and not deload and not taper and not p.run_injury and w >= 1 and run_min >= 120
-                  and not (p.weeks_since_run is not None and p.weeks_since_run >= 4 and w < 3) and not (p.after_break and w < 3))
+    quality_ok = (p.runs and not deload and not taper and not p.run_injury and since >= 1 and run_min >= 120
+                  and not (p.weeks_since_run is not None and p.weeks_since_run >= 4 and w < 3) and not (p.after_break and since < 3))
     if p.runs:
         if "hy_sim" not in hy and not place("run_long"):  # la simulation complète (8 km de course) tient lieu de sortie longue de la semaine (M21)
             dropped.append(DROPPED["run_long"])
@@ -764,7 +810,8 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
     kinds = [k for _, k, _ in placed]
     n_easy_placed = kinds.count("run_easy")
     has_long, has_q = "run_long" in kinds, "run_quality" in kinds
-    long_share = 0.30 if run_min >= 110 else 0.34  # très petit volume : trois sorties de durées proches
+    few_led = run_led(p, cyc) and len([k for k in kinds if k.startswith("run_")]) <= 3 and cyc.macro in ("threshold", "specific")  # G23 : trois sorties seulement, la longue porte davantage
+    long_share = LED_LONG_SHARE if few_led else 0.30 if run_min >= 110 else 0.34  # très petit volume : trois sorties de durées proches
     ev_long = event_long_run(p, cyc.weeks_to_event, w) if has_long and not p.run_injury else None  # S2 : la sortie longue ne progresse plus
     if ev_long and deload:
         ev_long = max(round(ev_long * 0.75 / 5) * 5, 30)
@@ -776,17 +823,20 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
     easy_min = max(easy_min, 20) if n_easy_placed else 0
     capacity = q_min + easy_min * n_easy_placed
     if capacity and long_min and run_min >= 110 and not ev_long:
-        long_min = min(long_min, round(capacity * 0.42))  # C2 : ≤ 30 % du volume réel
+        long_min = min(long_min, round(capacity * (LED_LONG_SHARE / (1 - LED_LONG_SHARE) if few_led else 0.42)))  # C2 : ≤ 30 % du volume réel
     long_min = max(long_min, 25) if has_long else 0
 
     notes = ["Semaine allégée (G2)."] if deload else (["Affûtage avant l'objectif (C6)."] if taper else [])
     if p.run_injury:
         notes.append("Douleur déclarée sur une zone qui porte la course : le volume et l'intensité ne montent pas (S2). "
                      "Si elle persiste ou augmente, consultez un professionnel de santé.")
+    light = cyc.intro and not taper  # G22
+    if light:
+        notes.append("Reprise en douceur (G22) : charges allégées, aucune série difficile. Arrêtez un exercice qui réveille une douleur et signalez-la dans le retour de séance.")
     notes += _injury_notes(p) + list(dict.fromkeys(dropped))
     out = []
     for d, kind, variant in sorted(placed):
-        out.append(_make(p, kind, variant, monday + timedelta(days=d), w, long_min, q_min, easy_min, deload, taper, run_priority, notes, cyc, run_min_in))
+        out.append(_make(p, kind, variant, monday + timedelta(days=d), w, long_min, q_min, easy_min, deload or (light and kind.startswith("strength")), taper, run_priority, notes, cyc, run_min_in))
     return _enforce_caps(p, out)
 
 
@@ -835,16 +885,21 @@ def _make(p: Profile, kind: str, variant: str, day: date, w: int, long_min: int,
         for sl in slots:
             if sl["role"] == "accessory":
                 sl["sets"] = str(max(2, int(sl["sets"]) - 1))
+    if cyc.intro and not taper:
+        for sl in slots:
+            sl["light"] = RETURN_LOAD
     title = S.TITLES[variant] + (" (entretien)" if maint and variant == "lower" else "")
-    rules = ["M1" if not maint else "M2", "M3", "M5", "M7"] + (["M6"] if p.focus_upper else []) + (["I1", "I2"] if kind == "strength_lower" else [])
+    rules = (["G22"] if cyc.intro and not taper else []) + ["M1" if not maint else "M2", "M3", "M5", "M7"] + (["M6"] if p.focus_upper else []) + (["I1", "I2"] if kind == "strength_lower" else [])
     cap = _cap(p, day) if p.caps_declared else None
     trimmed = False
-    while cap and 35 + 6 * len(slots) > cap * CAP_TOLERANCE and len(slots) > 2:  # G6 (à 10 % près) : accessoires, puis gainage, puis mouvements au-delà des deux premiers
+    def minutes() -> int:
+        return round((35 + 6 * len(slots)) * p.strength_ratio)  # G12, corrigé par les durées réelles (G24)
+
+    while cap and minutes() > cap * CAP_TOLERANCE and len(slots) > 2:  # G6 (à 10 % près) : accessoires, puis gainage, puis mouvements au-delà des deux premiers
         by_role = {r: [i for i, sl in enumerate(slots) if sl["role"] == r] for r in ("accessory", "core")}
         order = by_role["accessory"] or by_role["core"] or list(range(2, len(slots)))
         slots.pop(order[-1])
         trimmed = True
-    n = len(slots)
     sess_notes = list(notes)
     if trimmed:
         sess_notes.append("Séance raccourcie pour tenir dans votre durée maximale (G6) : les exercices d'appoint passent en premier.")
@@ -852,4 +907,4 @@ def _make(p: Profile, kind: str, variant: str, day: date, w: int, long_min: int,
         sess_notes.append("Priorité course : les jambes restent en entretien (force, pas d'épuisement)." if maint else
                           "Jambes une fois par semaine : force, loin des séances de course clés.")
     sess_notes.append("Progression : quand vous atteignez le haut de la fourchette sur toutes les séries, ajoutez 2,5 kg (haut du corps) ou 5 kg (jambes).")
-    return Session(day, kind, title, 35 + 6 * n, {"variant": variant, "slots": slots}, rules, sess_notes)
+    return Session(day, kind, title, minutes(), {"variant": variant, "slots": slots}, rules, sess_notes)

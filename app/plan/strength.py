@@ -194,6 +194,10 @@ def start_load(movement: str | None, facts: dict[str, Any], slot: dict[str, Any]
     return round(w / 2.5) * 2.5
 
 
+def light_load(kg: float, factor: float) -> float:
+    return max(round(kg * factor / 2.5) * 2.5, 2.5)
+
+
 def next_target(reps: str, sets: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Objectif de la prochaine séance (double progression) depuis les séries de la dernière fois : on monte les répétitions
     jusqu'au haut de la fourchette sur toutes les séries à la charge de travail, puis on ajoute 2,5 kg."""
@@ -256,7 +260,11 @@ def annotate_history(sessions: list[dict[str, Any]], past: list[dict[str, Any]])
                 if found:
                     found = {"day": d["day"].isoformat(), "sets": [{"kg": x.get("kg"), "reps": x.get("reps")} for x in found["sets"]]}
                     break
-            new.append({**slot, "last": found, "target": next_target(slot["reps"], found["sets"]) if found else None} if found else slot)
+            target = next_target(slot["reps"], found["sets"]) if found else None
+            if target and slot.get("light") and target["kg"]:  # G22 : en reprise, on ne vise pas la progression
+                kg = light_load(target["kg"], slot["light"])
+                target = {"kg": kg, "reps": None, "text": f"Reprise : environ {_fmt(kg)} kg, sans forcer."}
+            new.append({**slot, "last": found, "target": target} if found else slot)
         out.append({**s, "details": {**s["details"], "slots": new}})
     return out
 
@@ -286,7 +294,7 @@ def resolve(repo: Repo, slots: list[dict[str, Any]], facts: dict[str, Any]) -> l
                 item["movement"] = cand["load"]  # id de « Mes performances » : relie les charges saisies au niveau estimé (C15)
             kg = start_load(cand.get("load"), facts, slot)
             if kg:
-                item["suggested_kg"] = kg
+                item["suggested_kg"] = light_load(kg, slot["light"]) if slot.get("light") else kg
             break
         if "exercise" not in item and avoid and slot["pattern"] in ("triceps", "biceps"):
             continue  # zone douloureuse déclarée : pas d'isolation du bras plutôt qu'un exercice qui charge la zone

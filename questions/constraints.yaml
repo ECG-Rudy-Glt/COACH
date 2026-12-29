@@ -8,6 +8,16 @@
   fact_key: constraints.training_days
   required: true
 
+- id: con.core
+  domain: constraints
+  order: 2
+  text: "Combien de séances par semaine sont essentielles ? Les suivantes seront des bonus."
+  help: "Une semaine est réussie quand les séances essentielles sont faites, même si le travail déborde."
+  type: number
+  unit: séances
+  fact_key: constraints.core_sessions
+  show_if: { all: [ { fact: constraints.training_days, gte: 3 } ] }
+
 - id: con.session_length
   essential: true
   domain: constraints

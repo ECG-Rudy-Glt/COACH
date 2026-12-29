@@ -111,7 +111,8 @@ Cached tokens are read at 0.1 times the input price and written at 1.25 times (5
 ### Notifications (all optional)
 | Variable | Meaning |
 |---|---|
-| `AUTO_NOTIFY`, `NOTIFY_HOUR` | enable the daily check-in/weekly digest job and its hour (server local time) |
+| `AUTO_NOTIFY`, `NOTIFY_HOUR` | enable the daily check-in/weekly digest job and its hour (server local time). `AUTO_NOTIFY=1` also enables session reminders, checked every 30 seconds |
+| `APP_TIMEZONE` | time zone of session times, reminders and the calendar feed (default `Europe/Paris`) |
 | `NTFY_URL`, `NTFY_PUBLIC_URL`, `ntfy_token` | ntfy server reachable from the app / address typed in the phone app / access token |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_FROM`, `smtp_password` | weekly e-mail digest |
 | `VAPID_PUBLIC_KEY`, `vapid_private_key`, `VAPID_SUBJECT` | Web Push. `VAPID_SUBJECT` must be a real `mailto:` or `https://` contact (Apple rejects others) |

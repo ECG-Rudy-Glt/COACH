@@ -136,9 +136,9 @@ function sheet(title, ...nodes) {
 
 const longDay = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(langTag(), { weekday: "long", day: "numeric", month: "long" });
 
-async function moveSession(s, day) {
+async function moveSession(s, day, time) {
   try {
-    const r = await api(`/users/${userId}/plan/sessions/${s.id}/move`, { method: "PATCH", body: { day } });
+    const r = await api(`/users/${userId}/plan/sessions/${s.id}/move`, { method: "PATCH", body: { day, ...(time ? { time } : {}) } });
     toast(r.warnings.length ? r.warnings[0] : "Séance déplacée");
     return true;
   } catch (e) { toast(e.message); return false; }
@@ -1217,6 +1217,7 @@ async function notifScreen() {
           : !standalone ? h("p", { class: "muted" }, "Sur iPhone, ajoutez d'abord l'application à l'écran d'accueil (Partager, puis Sur l'écran d'accueil), ouvrez-la depuis l'icône, puis revenez ici.")
             : [h("p", { class: "muted" }, __("Alertes natives comme n'importe quelle application. Appareils abonnés : {devices}.", { devices: p.devices })), native],
       pushRow, test("push")),
+    remindersCard(p), calendarCard(p),
     h("details", { class: "card" }, h("summary", { style: "font-weight:600;cursor:pointer" }, "Option : application ntfy"),
       h("p", { class: "muted", style: "margin:8px 0" }, p.server.push
         ? __("Alternative : installez l'application ntfy, ajoutez le serveur {v} puis abonnez-vous à un sujet de 8 à 64 caractères (lettres, chiffres, - et _), commençant par coach-.", { v: p.ntfy_url || "" })
@@ -1225,6 +1226,56 @@ async function notifScreen() {
       h("p", { class: "muted" }, p.server.email ? "Chaque dimanche : quelques conseils pour chaque sport que vous pratiquez." : "L'envoi de mails n'est pas encore activé sur le serveur."),
       mail, mailRow, test("email")),
     err, actionBar(save), tabbar("chat"));
+}
+
+// Rappels de séance et agenda : les heures servent aux deux, elles s'enregistrent même si les rappels sont coupés.
+function remindersCard(p) {
+  const r = p.reminders, err = h("p", { class: "error", role: "alert" });
+  const on = h("input", { type: "checkbox", id: "rm-on", checked: r.enabled });
+  const lead = h("select", { id: "rm-lead" }, [...new Set([15, 30, 45, 60, 90, 120, r.lead_min])].sort((a, b) => a - b).map((n) => h("option", { value: n }, __("{n} min avant", { n }))));
+  lead.value = String(r.lead_min);
+  const times = Array.from({ length: 7 }, (_, i) => h("input", { type: "time", id: `rm-${i}`, value: r.times[i] || "12:00" }));
+  const save = h("button", { class: "btn primary" }, "Enregistrer les rappels");
+  save.addEventListener("click", async () => {
+    err.textContent = ""; save.disabled = true;
+    try {
+      const chosen = Object.fromEntries(times.map((t, i) => [i, t.value]).filter(([, v]) => v));
+      await api(`/users/${userId}/coach/reminders`, { method: "PUT", body: { enabled: on.checked, lead_min: Number(lead.value), times: chosen } });
+      toast(on.checked ? "Rappels activés" : "Heures enregistrées, rappels coupés");
+    } catch (e) { err.textContent = __(e.message); }
+    save.disabled = false;
+  });
+  return h("div", { class: "card stack" }, h("h3", null, "Rappels de séance"),
+    h("p", { class: "muted" }, "Une notification avant chaque séance prévue. Rien si elle est déjà faite, passée, ou s'il n'y en a pas ce jour-là."),
+    h("label", { class: "row", for: "rm-on" }, on, h("span", { class: "grow" }, "Me rappeler mes séances")),
+    h("div", { class: "field" }, h("label", { for: "rm-lead" }, "Quand prévenir"), lead),
+    h("div", { class: "stack", style: "gap:6px" }, h("strong", null, "Heure habituelle de séance"),
+      times.map((t, i) => h("div", { class: "row between" }, h("label", { for: `rm-${i}` }, I18N.weekday(i)), h("div", { style: "width:130px" }, t)))),
+    err, save);
+}
+
+function calendarCard(p) {
+  const box = h("div", { class: "card stack" });
+  const draw = (path) => {
+    const url = path ? location.origin + path : null;
+    const make = async () => {
+      try { p.calendar = true; draw((await api(`/users/${userId}/coach/calendar`, { method: "POST" })).path); } catch (e) { toast(e.message); }
+    };
+    const revoke = async () => {
+      try { await api(`/users/${userId}/coach/calendar`, { method: "DELETE" }); p.calendar = false; draw(null); toast("Lien d'agenda supprimé"); } catch (e) { toast(e.message); }
+    };
+    const copy = async () => { try { await navigator.clipboard.writeText(url); toast("Lien copié"); } catch { toast("Copie impossible : sélectionnez le lien"); } };
+    box.replaceChildren(...[h("h3", null, "Séances dans mon agenda"),
+      h("p", { class: "muted" }, "Un lien privé affiche vos séances dans l'application Calendrier. Il ne montre que les titres, les heures et les durées. Votre téléphone l'actualise à son rythme."),
+      url ? h("a", { class: "btn primary", href: url.replace(/^https?:/, "webcal:") }, "Ajouter à mon calendrier") : null,
+      url ? h("input", { type: "text", readonly: true, value: url, "aria-label": "Lien d'agenda", onfocus: (e) => e.target.select() }) : null,
+      url ? h("button", { class: "btn sm", onclick: copy }, "Copier le lien") : null,
+      url ? h("p", { class: "muted" }, "Ce lien n'est affiché qu'une fois : gardez-le pour vous.") : null,
+      !url ? h("button", { class: p.calendar ? "btn sm" : "btn primary", onclick: make }, p.calendar ? "Créer un nouveau lien (l'ancien s'arrête)" : "Créer mon lien d'agenda") : null,
+      p.calendar ? h("button", { class: "link", style: "align-self:flex-start", onclick: revoke }, "Supprimer le lien") : null].filter(Boolean));
+  };
+  draw(null);
+  return box;
 }
 
 // ---------- coach ----------
@@ -1454,7 +1505,7 @@ async function planScreen(restore = false) {
     }
     nodes.push(h("div", { class: "dayhead" + (day === data.today ? " today" : "") }, fmtDay(day, data.today)));
     nodes.push(h("div", { class: "card", style: "padding:0;overflow:hidden" }, list.map((s) => {
-      const sub = [__("{duration_min} min", { duration_min: s.duration_min }), s.details.zone, s.details.format, s.details.manual ? "ajoutée" : s.details.moved_from ? "déplacée" : null].filter(Boolean).join(" · ");
+      const sub = [s.details.optional ? __("Bonus") : null, s.status === "planned" ? s.time : null, __("{duration_min} min", { duration_min: s.duration_min }), s.details.zone, s.details.format, s.details.manual ? "ajoutée" : s.details.moved_from ? "déplacée" : null].filter(Boolean).join(" · ");
       const row = h("button", { class: `sess ${s.status}`, onclick: () => { scrollMemo.plan = window.scrollY; sessionScreen(s, data.today); } },
         h("span", { class: "dot" }, s.status === "done" ? icon("check") : isRun(s.kind) ? "C" : s.kind.startsWith("sport_") ? "S" : "M"),
         h("span", { class: "grow" }, h("strong", null, s.title), h("span", { class: "sub" }, sub), wxBadge(weatherBySession.get(s.id))),
@@ -1631,7 +1682,7 @@ function addSessionSheet(today, day) {
     err, add);
 }
 
-function sessionScreen(s, today) {
+function sessionScreen(s, today, action = null) {
   const done = s.status === "done";
   const manual = !!s.details.manual;
   const logged = s.logged || {};
@@ -1785,19 +1836,30 @@ function sessionScreen(s, today) {
     try { await api(`/users/${userId}/plan/sessions/${s.id}`, { method: "PATCH", body }); dirty = false; store.del(draftKey); flushActive = null; toast(status === "done" ? "Séance enregistrée" : status === "skipped" ? "Séance passée" : "Séance rouverte"); planScreen(true); }
     catch (e) { err.textContent = __(e.message); }
   };
+  const setShort = async (on) => {
+    await persist(false);
+    try {
+      const r = await api(`/users/${userId}/plan/sessions/${s.id}/short`, { method: on ? "POST" : "DELETE" });
+      toast(on ? "Version courte : 20 minutes, et la séance compte" : "Séance complète rétablie");
+      sessionScreen(r, today);
+    } catch (e) { toast(e.message); }
+  };
   const moveDialog = () => {
     const ahead = s.status !== "done";
     const days = Array.from({ length: 14 }, (_, i) => shiftDay(today, ahead ? i : -i));
     if (!ahead) days.reverse();
     const dateInput = h("input", { type: "date", min: shiftDay(today, ahead ? 0 : -56), max: shiftDay(today, ahead ? 120 : 0), value: s.day, "aria-label": "Autre date" });
     let close = () => {};
-    const go = async (d) => { if (d && d !== s.day && await moveSession(s, d)) { close(); await persist(false); planScreen(true); } else if (d === s.day) close(); };
+    const timeInput = h("input", { type: "time", id: "mv-time", value: s.time || "" });
+    const go = async (d, force) => { if (d && (force || d !== s.day) && await moveSession(s, d, ahead ? (timeInput.value !== (s.time || "") || force ? timeInput.value : null) : null)) { close(); await persist(false); planScreen(true); } else if (d === s.day) close(); };
     dateInput.addEventListener("change", () => go(dateInput.value));
     close = sheet(ahead ? "Reprogrammer la séance" : "Séance faite un autre jour",
       h("p", { class: "muted" }, ahead ? "Choisissez le jour où vous la ferez." : "Choisissez le jour où vous l'avez réellement faite."),
       h("div", { class: "daygrid" }, days.map((d) => h("button", { class: "daychip" + (d === s.day ? " cur" : ""), onclick: () => go(d), "aria-label": longDay(d) },
         h("span", null, I18N.weekday((new Date(d + "T12:00:00").getDay() + 6) % 7, "narrow")), h("strong", null, String(Number(d.slice(8))))))),
-      h("div", { class: "field" }, h("label", null, "Autre date"), dateInput));
+      h("div", { class: "field" }, h("label", null, "Autre date"), dateInput),
+      ahead ? h("div", { class: "field" }, h("label", { for: "mv-time" }, "Heure pour cette séance"), timeInput) : null,
+      ahead ? h("button", { class: "btn", onclick: () => go(s.day, true) }, "Garder ce jour, changer l'heure") : null);
   };
 
   const wxCard = (() => {
@@ -1824,11 +1886,15 @@ function sessionScreen(s, today) {
     h("span", { class: "eyebrow" }, fmtDay(s.day, today)),
     h("h1", null, s.title),
     h("div", { class: "chips" }, s.details.cycle ? h("span", { class: "chip" }, `${s.details.cycle.macro_label} · ${s.details.cycle.label}`) : null, h("span", { class: "chip" }, __("{duration_min} min", { duration_min: s.duration_min })), s.details.zone ? h("span", { class: "chip" }, s.details.zone) : null,
-      s.details.format ? h("span", { class: "chip" }, s.details.format) : null, s.details.vert_m ? h("span", { class: "chip" }, `≈ ${s.details.vert_m} m D+`) : null),
+      s.details.format ? h("span", { class: "chip" }, s.details.format) : null, s.details.vert_m ? h("span", { class: "chip" }, `≈ ${s.details.vert_m} m D+`) : null, s.details.optional ? h("span", { class: "chip" }, "Bonus") : null),
     s.notes.length ? fold(s.notes.length > 1 ? __("Notes sur cette séance ({n})", { n: s.notes.length }) : "Note sur cette séance", s.notes.map((n) => h("p", { class: "muted" }, n)), { cls: "card" }) : null,
     s.status === "skipped" ? null : h("div", { class: "card row" }, h("div", { class: "grow stack", style: "gap:2px" }, h("strong", null, "Jour de la séance"),
-      h("span", { class: "muted" }, longDay(s.day) + (s.details.moved_from ? __(" · prévue le {longDay}", { longDay: longDay(s.details.moved_from) }) : ""))),
+      h("span", { class: "muted" }, longDay(s.day) + (s.time && !done ? ` · ${s.time}` : "") + (s.details.moved_from ? __(" · prévue le {longDay}", { longDay: longDay(s.details.moved_from) }) : ""))),
       h("button", { class: "btn sm", onclick: moveDialog }, "Changer de jour")),
+    s.status === "planned" && !manual && s.day >= today ? h("div", { class: "card stack" }, h("strong", null, "Pas le temps aujourd'hui ?"),
+      h("div", { class: "row" }, h("button", { class: "btn grow", onclick: moveDialog }, "Décaler"),
+        s.details.short ? h("button", { class: "btn grow", onclick: () => setShort(false) }, "Version complète")
+          : s.short_available ? h("button", { class: "btn grow", onclick: () => setShort(true) }, "Version 20 min") : null)) : null,
     wxCard,
     logged.garmin_id ? h("div", { class: "card stack" }, h("h3", null, "Mesuré par la montre"),
       h("div", { class: "chips" }, [logged.minutes ? __("{minutes} min", { minutes: logged.minutes }) : null, logged.distance_km ? `${logged.distance_km} km` : null, logged.avg_hr ? __("FC moy {avg_hr}", { avg_hr: logged.avg_hr }) : null,
@@ -1864,6 +1930,8 @@ function sessionScreen(s, today) {
       h("div", { class: "links" }, !done && s.status !== "skipped" ? h("button", { class: "link", onclick: () => save("skipped") }, "Passer cette séance") : null, delBtn)),
   );
   flushActive = (keepalive) => persist(keepalive);
+  if (action === "move" && s.status === "planned") moveDialog();
+  if (action === "short" && s.short_available) setShort(true);
   if (draft) { dirty = true; saved.textContent = __("Saisie reprise, enregistrement…"); timer = setTimeout(() => persist(false), 300); }
 }
 
@@ -2500,7 +2568,25 @@ async function evidenceScreen(focusId) {
 // Sans question manquante on arrive sur l'application ; sinon sur « Quelques précisions ». L'indicateur est local : un utilisateur existant n'est jamais renvoyé ici.
 const onboardKey = () => `sc-onboarding-${userId}`;
 
+// Lien d'une notification : « /?session=12 » ouvre la séance, « &do=move » ou « &do=short » lance en plus l'action du bouton touché.
+async function openFromLink(search) {
+  const q = new URLSearchParams(search), id = Number(q.get("session"));
+  if (!id || !userId) return false;
+  try {
+    const plan = await api(`/users/${userId}/plan?weeks=2`);
+    const s = plan.sessions.find((x) => x.id === id);
+    if (!s) return false;
+    sessionScreen(s, plan.today, q.get("do"));
+    return true;
+  } catch { return false; }
+}
+
 async function route() {
+  if (location.search.includes("session=")) {
+    const search = location.search;
+    history.replaceState(null, "", "/");  // l'adresse ne doit pas rouvrir la séance au prochain chargement
+    if (await openFromLink(search)) return;
+  }
   let prof;
   try { prof = await api(`/users/${userId}/profile`); } catch (e) { return fail(e); }
   if (prof.answered === 0 && !prof.intake_done) return welcomeScreen();
@@ -2611,7 +2697,7 @@ async function start() {
 }
 
 // Version de l'interface exécutée (même valeur que le cache de sw.js, vérifié par tests/test_version.py), affichée dans le Profil.
-const UI_BUILD = "sc-v47";
+const UI_BUILD = "sc-v48";
 // Un nouveau service worker prend le contrôle : on recharge une seule fois pour exécuter la dernière interface, jamais pendant une saisie ou un enregistrement.
 function reloadWhenSafe() {
   const KEY = "sc-reloaded-at";
@@ -2631,5 +2717,10 @@ if ("serviceWorker" in navigator) {
   const hadController = !!navigator.serviceWorker.controller;  // première installation : rien à recharger
   navigator.serviceWorker.register("/sw.js").catch(() => { /* hors HTTPS ou refusé : sans impact */ });
   if (hadController) navigator.serviceWorker.addEventListener("controllerchange", reloadWhenSafe);
+  navigator.serviceWorker.addEventListener("message", async (e) => {
+    if (!e.data || e.data.type !== "open" || !userId) return;
+    if (flushActive) await flushActive(false);  // une saisie en cours est enregistrée avant de changer d'écran
+    openFromLink(String(e.data.url).split("?")[1] || "");
+  });
 }
 start();

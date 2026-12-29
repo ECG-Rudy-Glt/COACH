@@ -123,3 +123,15 @@ def test_manual_session_add_and_remove():
     assert [r["id"] for r in repo.list_sessions(uid, date(2026, 10, 1), None)] == [s["id"]]
     assert repo.remove_session(uid + 999, s["id"]) is False
     assert repo.remove_session(uid, s["id"]) is True and repo.list_sessions(uid, date(2026, 10, 1), None) == []
+
+
+def test_reminder_and_calendar_preferences():
+    repo = PostgresRepo(DSN)
+    repo.migrate(Path(__file__).parent.parent / "db" / "migrations")
+    uid = repo.create_user("rappels")
+    assert repo.get_prefs(uid)["session_times"] == {} and uid not in repo.list_reminder_users()
+    repo.set_prefs(uid, {"reminders_enabled": True, "session_times": {"0": "12:00"}, "calendar_token_hash": f"h{uid}"})
+    repo.set_prefs(uid, {"push_enabled": True})  # les autres réglages ne s'effacent pas
+    p = repo.get_prefs(uid)
+    assert p["session_times"] == {"0": "12:00"} and p["reminder_lead_min"] == 45 and p["push_enabled"]
+    assert uid in repo.list_reminder_users() and repo.find_calendar_user(f"h{uid}") == uid and repo.find_calendar_user("x") is None

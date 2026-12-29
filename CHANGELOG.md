@@ -8,12 +8,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - `certifi` raised to 2026.10.18 (2026.7.22, pulled in transitively, was flagged CRITICAL).
 
 ### Fixed
+- Plans generated one week at a time never progressed: every generation was treated as a fresh start, so running volume stayed flat (or was halved each week after a declared break), the taper was not applied and the quality session was never scheduled. The next week now extends the best week actually run (G27).
 - Coach follow-up on a stopped plan: the cycle position no longer counts down to an event whose date has passed or that was abandoned, review summaries older than 21 days and goals whose deadline has passed are no longer sent to the AI as current, and the context says when no session has been planned for more than a week. The Sunday mail and the check-in push then ask to restart the plan (no AI call) instead of giving cycle advice; previously a mail sent on 13 December talked about a trail race on 6 December as upcoming.
 - Weekly muscle view: Sunday sessions were left out (the week was queried with an exclusive end on Sunday), so sets and session counts were short every week and a test failed on Sundays.
 - Gemini catalog: default models moved off `gemini-2.5-flash`/`gemini-2.5-pro` (shutdown announced for 1 December 2026) to `gemini-3.8-flash` (main) and `gemini-3.5-flash-lite` (fast); model list and desktop guides updated, `gemini-2.0-flash` (already shut down) removed.
 
 
 ### Added
+- Session reminders: a push notification before each planned session, with a usual time per weekday, an adjustable lead time and an optional time for a single session. Nothing is sent when the session is done, skipped or absent; one reminder per time slot, even after a restart. Tapping it opens the session.
+- Quick actions on a planned session: *Reschedule* and *20 min version* (reversible, rule G21), also offered as buttons in the reminder by browsers that support them.
+- Private calendar link (iCalendar feed) showing sessions in any calendar app: random token stored as a hash, shown once, renewable and revocable, masked in the access log.
+- Essential and bonus sessions (G25), one session a day when two are declined (G26), two easy weeks after a layoff of 28 days (G22), running leads from the threshold block of a main timed goal (G23), strength duration corrected by measured sessions (G24). `APP_TIMEZONE` sets the time zone of reminders and calendar.
 - Desktop app: signed automatic update. *Check for updates...* downloads the update from the latest `desktop-v*` release, verifies its signature against the public key embedded in the app, installs and restarts (Windows, macOS, Linux AppImage; the `.deb` opens the download page). Releases now carry `latest.json` and `.sig` files, produced with a dedicated updater key. Nothing runs in the background.
 - SQLite storage for the desktop app and local trials: `DATABASE_URL=sqlite:///path/to/coach.db` (relative or absolute path, Windows included) keeps everything in one local file with no server and no new dependency. Versioned schema in `db/sqlite/` applied at start-up (`schema_migrations`), WAL mode, foreign keys, one connection per thread, atomic writes, private file permissions. PostgreSQL and in-memory storage are unchanged. The whole test suite can be replayed against SQLite with `COACH_TEST_REPO=sqlite pytest`. See [docs/configuration.md](docs/configuration.md#sqlite-storage-desktop-app-local-trial).
 
