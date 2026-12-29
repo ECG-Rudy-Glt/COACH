@@ -1,14 +1,15 @@
 """API du coach : bilan, propositions à appliquer ou ignorer, budget."""
 import os
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app import i18n
+from app.coach import calendar as calendar_feed
 from app.coach import chat as chat_service
-from app.coach import intake, notify, service
+from app.coach import intake, notify, reminders, service
 from app.coach.llm import is_configured
 from app.config import env
 from app.questionnaire import i18n as q_i18n
@@ -20,6 +21,12 @@ class Prefs(BaseModel):
     email: str | None = Field(default=None, max_length=300)
     push_enabled: bool = False
     email_enabled: bool = False
+
+
+class Reminders(BaseModel):
+    enabled: bool
+    lead_min: int = Field(default=45, ge=reminders.LEAD_RANGE[0], le=reminders.LEAD_RANGE[1])
+    times: dict[Literal["0", "1", "2", "3", "4", "5", "6"], Annotated[str, Field(pattern=reminders.TIME_RE.pattern)]] = Field(default_factory=dict)  # 0 = lundi
 
 
 class Keys(BaseModel):
@@ -101,6 +108,7 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
     def prefs_out(repo: Repo, user_id: int, request: Request) -> dict[str, Any]:
         p = repo.get_prefs(user_id)
         return {"ntfy_topic": p["ntfy_topic"], "email": p["email"], "push_enabled": p["push_enabled"], "email_enabled": p["email_enabled"],
+                "reminders": {"enabled": p["reminders_enabled"], "lead_min": p["reminder_lead_min"], "times": p["session_times"]}, "calendar": bool(p["calendar_token_hash"]),
                 "devices": len(repo.list_subscriptions(user_id)), "server": request.app.state.notifier.available(), "ntfy_url": os.environ.get("NTFY_PUBLIC_URL") or os.environ.get("NTFY_URL", "")}
 
     @router.get("/notifications")
@@ -121,6 +129,26 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
             raise HTTPException(422, "Renseignez l'adresse mail avant d'activer le mail.")
         repo.set_prefs(user_id, {"ntfy_topic": topic, "email": email, "push_enabled": body.push_enabled, "email_enabled": body.email_enabled})
         return prefs_out(repo, user_id, request)
+
+    @router.put("/reminders")
+    def put_reminders(body: Reminders, request: Request, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
+        """Rappel avant chaque séance prévue. Les heures servent aussi à l'agenda : elles sont gardées même si les rappels sont coupés."""
+        if body.enabled and not notify.has_push_target(repo, user_id, repo.get_prefs(user_id)):
+            raise HTTPException(422, "Activez d'abord les notifications sur cet appareil (ou renseignez un sujet ntfy).")
+        repo.set_prefs(user_id, {"reminders_enabled": body.enabled, "reminder_lead_min": body.lead_min, "session_times": body.times})
+        return prefs_out(repo, user_id, request)
+
+    @router.post("/calendar", status_code=201)
+    def calendar_create(user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, str]:
+        """Crée (ou renouvelle) le lien d'agenda : l'ancien lien cesse aussitôt de fonctionner."""
+        token = calendar_feed.new_token()
+        repo.set_prefs(user_id, {"calendar_token_hash": calendar_feed.token_hash(token)})
+        return {"path": f"/calendar/{token}.ics"}
+
+    @router.delete("/calendar")
+    def calendar_revoke(user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, bool]:
+        repo.set_prefs(user_id, {"calendar_token_hash": None})
+        return {"calendar": False}
 
     @router.post("/notifications/test/{channel}")
     def test_send(channel: str, request: Request, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, bool]:

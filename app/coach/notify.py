@@ -41,6 +41,11 @@ class Gone(NotifyError):
     """Abonnement Web Push expiré : à supprimer."""
 
 
+def session_actions() -> list[dict[str, str]]:
+    """Boutons d'un rappel de séance (Android, ordinateur). L'iPhone ne les affiche pas : l'appui ouvre la séance, qui porte les mêmes boutons."""
+    return [{"action": "move", "title": i18n.tr("Décaler")}, {"action": "short", "title": i18n.tr("Version courte")}]
+
+
 class Notifier:
     """Envois réels. Chaque méthode lève NotifyError avec un message sans identifiant."""
 
@@ -63,14 +68,14 @@ class Notifier:
         except (urllib.error.URLError, TimeoutError) as e:
             raise NotifyError("Le serveur de notifications est injoignable ou a refusé l'envoi.") from e
 
-    def webpush(self, sub: dict[str, Any], title: str, body: str) -> None:
+    def webpush(self, sub: dict[str, Any], title: str, body: str, url: str = "/") -> None:
         """Notification native de l'application installée. Lève Gone si l'abonnement n'existe plus (appareil désinstallé)."""
         if not self.available()["webpush"]:
             raise NotifyError("Les notifications natives ne sont pas configurées sur le serveur.")
         from pywebpush import WebPushException, webpush
         try:
             webpush(subscription_info={"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
-                    data=json.dumps({"title": title, "body": body, "url": "/"}), vapid_private_key=env("VAPID_PRIVATE_KEY"),
+                    data=json.dumps({"title": title, "body": body, "url": url, "actions": session_actions() if url.startswith("/?session=") else []}), vapid_private_key=env("VAPID_PRIVATE_KEY"),
                     vapid_claims={"sub": os.environ.get("VAPID_SUBJECT", "mailto:admin@example.org")}, ttl=86400)
         except WebPushException as e:
             if getattr(e.response, "status_code", None) in (404, 410):
@@ -103,6 +108,7 @@ from app.plan.pain import pain_zones  # noqa: E402
 
 def signals(repo: Repo, user_id: int, today: date) -> list[str]:
     window = repo.list_sessions(user_id, today - timedelta(days=14), today + timedelta(days=1))
+    window = [s for s in window if s["status"] == "done" or not (s.get("details") or {}).get("optional")]  # G25 : un bonus non fait n'est pas une séance manquée
     week = [s for s in window if s["day"] >= today - timedelta(days=7)]
     out = []
     if plan_interrupted(repo, user_id, today):
@@ -243,12 +249,12 @@ def paused_digest(repo: Repo, user_id: int, today: date) -> tuple[str, str]:
     return i18n.tr("Votre plan est en pause"), "\n".join(lines)
 
 
-def send_push(repo: Repo, notifier: Notifier, user_id: int, title: str, body: str, prefs: dict[str, Any]) -> int:
+def send_push(repo: Repo, notifier: Notifier, user_id: int, title: str, body: str, prefs: dict[str, Any], url: str = "/") -> int:
     """Envoie sur chaque appareil abonné (natif) puis sur le sujet ntfy s'il est renseigné. Retourne le nombre d'envois réussis ; lève la dernière erreur si aucun."""
     ok, last = 0, None
     for sub in repo.list_subscriptions(user_id):
         try:
-            notifier.webpush(sub, title, body)
+            notifier.webpush(sub, title, body, **({"url": url} if url != "/" else {}))
             ok += 1
         except Gone:
             repo.delete_subscription(user_id, sub["endpoint"])
@@ -269,10 +275,10 @@ def has_push_target(repo: Repo, user_id: int, prefs: dict[str, Any]) -> bool:
     return bool(prefs.get("ntfy_topic") or repo.list_subscriptions(user_id))
 
 
-def _deliver(repo: Repo, notifier: Notifier, user_id: int, kind: str, channel: str, title: str, body: str, prefs: dict[str, Any]) -> bool:
+def deliver(repo: Repo, notifier: Notifier, user_id: int, kind: str, channel: str, title: str, body: str, prefs: dict[str, Any], url: str = "/") -> bool:
     try:
         if channel == "push":
-            send_push(repo, notifier, user_id, title, body, prefs)
+            send_push(repo, notifier, user_id, title, body, prefs, url)
         else:
             notifier.email(prefs["email"], title, body)
         repo.add_notify_log(user_id, kind, channel, title, body, True, None)
@@ -301,7 +307,7 @@ def checkin(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today: date)
     title, body = (i18n.tr(t) for t in FALLBACK[found[0]])
     if out and str(out.get("title") or "").strip() and str(out.get("body") or "").strip():
         title, body = str(out["title"]).strip()[:60], str(out["body"]).strip()[:240]
-    _deliver(repo, notifier, user_id, "checkin", "push", title, body, prefs)
+    deliver(repo, notifier, user_id, "checkin", "push", title, body, prefs)
     return found[0]
 
 
@@ -316,7 +322,7 @@ def weekly_digest(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today:
         return False
     if plan_interrupted(repo, user_id, today):  # pas de conseils de cycle sur un plan arrêté : un mail court, sans IA, pour relancer
         subject, text = paused_digest(repo, user_id, today)
-        return _deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
+        return deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
     from app.nutrition.api import week_summary
 
     references, payload = service.split_context({**service.build_context(repo, user_id, today), "disciplines": disciplines, "nutrition": week_summary(repo, user_id, today)})
@@ -324,14 +330,14 @@ def weekly_digest(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today:
     out = _ask(repo, llm, user_id, "digest", system, payload, 1400, today)
     if not out or not isinstance(out.get("sections"), list):
         subject, text = fallback_digest(repo, user_id, today)  # le mail part toujours, même si l'IA échoue
-        return _deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
+        return deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
     lines = [str(out.get("intro") or "").strip(), ""]
     for sec in out["sections"][:6]:
         if isinstance(sec, dict) and isinstance(sec.get("tips"), list):
             lines += [str(sec.get("discipline") or "").strip().upper(), *[f"- {str(t).strip()}" for t in sec["tips"][:4]], ""]
     lines.append(str(out.get("closing") or "").strip())
     subject = str(out.get("subject") or i18n.tr("Vos conseils de la semaine")).strip()[:90]
-    return _deliver(repo, notifier, user_id, "digest", "email", subject, "\n".join(lines).strip(), prefs)
+    return deliver(repo, notifier, user_id, "digest", "email", subject, "\n".join(lines).strip(), prefs)
 
 
 def run_once(repo: Repo, llm: Any, notifier: Notifier, now: datetime | None = None) -> dict[str, int]:

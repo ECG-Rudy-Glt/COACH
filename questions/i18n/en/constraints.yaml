@@ -1,6 +1,10 @@
 con.days:
   text: "How many days a week can you train?"
   unit: "days"
+con.core:
+  text: "How many sessions a week are essential? The others will be bonuses."
+  help: "A week is a success once the essential sessions are done, even when work takes over."
+  unit: "sessions"
 con.session_length:
   text: "What is the longest session you can do on a weekday?"
 con.weekend_long:

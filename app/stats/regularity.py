@@ -32,7 +32,7 @@ def week_rows(sessions: list[dict[str, Any]], today: date, weeks: int = HISTORY_
         week = [s for s in sessions if mon <= s["day"] < mon + timedelta(days=7) and not (s.get("details") or {}).get("manual")]
         done = sum(1 for s in week if s["status"] == "done")
         skipped = sum(1 for s in week if s["status"] == "skipped")
-        planned = len(week) - skipped
+        planned = sum(1 for s in week if s["status"] != "skipped" and not (s.get("details") or {}).get("optional"))  # G25 : un bonus fait compte, un bonus manqué ne pèse pas
         current = mon == this
         reached = planned > 0 and done / planned >= WEEK_SHARE
         met = (True if reached else None) if current else (reached if planned > 0 else None)

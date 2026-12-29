@@ -7,12 +7,14 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.coach.reminders import TIME_RE, chosen_time
 from app.coach.replan_explain import explain
 from app.garmin.match import auto_link, link_fields, suggestions, unlink_fields
 from app.plan import absence as AB
 from app.plan import readiness as RD
+from app.plan import short as SH
 from app.plan import trajectory
-from app.plan.cycles import continue_anchor, describe
+from app.plan.cycles import continue_anchor, describe, return_anchor
 from app.plan.engine import KEY, advice, build_profile, empty_reason, outlook, plan_weeks, warnings
 from app.plan.level import with_estimates
 from app.plan.pain import pain_zones
@@ -150,6 +152,14 @@ NUMERIC_LOG = {"rpe": (1, 10), "minutes": (1, 1500), "distance_km": (0.1, 1000),
 CHANGES = {"plus léger", "plus court", "plus long", "exercice remplacé", "séries en moins", "séries en plus", "douleur", "trop facile", "trop dur", "matériel manquant"}
 
 
+def last_training(repo: Repo, user_id: int, today: date) -> date | None:
+    """Dernière séance faite, ou course / musculation mesurée par la montre, sur 6 mois (G22) : un trajet à vélo n'interrompt pas un arrêt."""
+    since = today - timedelta(days=180)
+    days = [r["day"] for r in repo.list_sessions(user_id, since, today + timedelta(days=1)) if r["status"] == "done"]
+    days += [a["day"] for a in repo.list_activities(user_id, since, 5000) if a["sport"] in ("run", "strength")]
+    return max(days, default=None)
+
+
 def estimated_facts(repo: Repo, user_id: int, facts: dict[str, Any], goals: list[dict[str, Any]], today: date) -> dict[str, Any]:
     """Faits + niveau récent estimé (C14, C15) d'après les sorties de la montre et les charges saisies."""
     acts = repo.list_activities(user_id, today - timedelta(days=56), 500)
@@ -188,6 +198,7 @@ class Link(BaseModel):
 
 class Move(BaseModel):
     day: date
+    time: str | None = Field(default=None, pattern=TIME_RE.pattern)  # heure propre à cette séance ; sans elle, l'heure habituelle du jour s'applique
 
 
 # séance faite hors plan (ex. un « dos biceps » improvisé) : saisie par l'utilisateur, jamais générée ni modifiée par le moteur
@@ -247,8 +258,9 @@ def bounds_of(repo: Repo, user_id: int, today: date) -> dict[str, str]:
     return {"first": min(days, default=today).isoformat(), "last": max([*days, today]).isoformat()}
 
 
-def serialize(s: dict[str, Any]) -> dict[str, Any]:
-    return {**s, "day": s["day"].isoformat(), "created_at": None, "updated_at": None, "user_id": None}
+def serialize(s: dict[str, Any], prefs: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {**s, "time": chosen_time(s, prefs or {}), "short_available": s["status"] == "planned" and SH.shorten(s) is not None,
+            "day": s["day"].isoformat(), "created_at": None, "updated_at": None, "user_id": None}
 
 
 def build_router(get_repo: Any, require_user: Any) -> APIRouter:
@@ -268,7 +280,9 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
         def build(start: date) -> list[Any]:
             monday0 = start - timedelta(days=start.weekday())
             recent = repo.list_sessions(user_id, monday0 - timedelta(days=84), monday0)
-            anchor = None if (body and body.restart_cycle) else continue_anchor(recent, profile.deload_cycle, monday0)
+            anchor = return_anchor(last_training(repo, user_id, today), monday0)  # G22 : après un arrêt, le cycle repart après 2 semaines de reprise
+            if anchor is None and not (body and body.restart_cycle):
+                anchor = continue_anchor(recent, profile.deload_cycle, monday0)
             return plan_weeks(profile, today, (body.weeks if body else 1), start=start, anchor=anchor)
 
         sessions = build(cutoff)
@@ -289,11 +303,12 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
     @router.get("")
     def get_plan(weeks: int = 4, week: date | None = None, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
         today = date.today()
+        prefs = repo.get_prefs(user_id)
         start = today - timedelta(days=today.weekday())
         if week:  # une semaine précise (navigation dans l'historique)
             start = week - timedelta(days=week.weekday())
             rows = repo.list_sessions(user_id, start, start + timedelta(days=7))
-            return {"today": today.isoformat(), "sessions": [serialize(r) for r in annotate_history(rows, repo.list_sessions(user_id, start - timedelta(days=180), None))],
+            return {"today": today.isoformat(), "sessions": [serialize(r, prefs) for r in annotate_history(rows, repo.list_sessions(user_id, start - timedelta(days=180), None))],
                     "activities": week_activities(repo, user_id, start, rows), "bounds": bounds_of(repo, user_id, today)}
         rows = repo.list_sessions(user_id, start, start + timedelta(days=7 * max(1, min(weeks, 8))))
         rows = annotate_history(rows, repo.list_sessions(user_id, today - timedelta(days=180), None))
@@ -301,7 +316,7 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
         goals = repo.list_goals(user_id, None)
         facts = estimated_facts(repo, user_id, facts, goals, today)
         prof = build_profile(facts, goals, today)
-        return {"today": today.isoformat(), "sessions": [serialize(r) for r in rows], "bounds": bounds_of(repo, user_id, today), "outlook": outlook(prof, today), "advice": advice(prof),
+        return {"today": today.isoformat(), "sessions": [serialize(r, prefs) for r in rows], "bounds": bounds_of(repo, user_id, today), "outlook": outlook(prof, today), "advice": advice(prof),
                 "cycle": describe(rows, today, has_event=prof.event is not None), "trajectory": trajectory.describe(prof.target, facts, goals, today), "replan": last_replan(repo, user_id, start),
                 "missed": missed_sessions(rows, today), "changelog": change_log(repo, user_id), "absences": active_absences(repo, user_id, today), "readiness": readiness_view(repo, user_id, today)}
 
@@ -481,8 +496,28 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
         moved = repo.move_session(user_id, session_id, body.day)
         if not moved:
             raise HTTPException(404, "Séance inconnue.")
+        d = moved["details"] or {}
+        if moved["status"] == "planned" and d.get("time") != body.time:
+            moved = repo.patch_planned(user_id, session_id, {"details": {**{k: v for k, v in d.items() if k != "time"}, **({"time": body.time} if body.time else {})}}) or moved
         around = repo.list_sessions(user_id, body.day - timedelta(days=2), body.day + timedelta(days=3))
         return {"session": serialize(moved), "warnings": move_warnings(moved, around)}
+
+    @router.post("/sessions/{session_id}/short")
+    def short(session_id: int, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
+        """G21 : remplace une séance prévue par sa version de 20 minutes ; l'originale est gardée dans la séance pour revenir en arrière."""
+        row = find_session(repo, user_id, session_id, date.today())
+        changes = SH.shorten(row) if row["status"] == "planned" else None
+        if not changes:
+            raise HTTPException(409, "Cette séance n'a pas de version courte.")
+        return serialize(repo.patch_planned(user_id, session_id, changes) or row, repo.get_prefs(user_id))
+
+    @router.delete("/sessions/{session_id}/short")
+    def short_undo(session_id: int, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
+        row = find_session(repo, user_id, session_id, date.today())
+        changes = SH.restore(row) if row["status"] == "planned" else None
+        if not changes:
+            raise HTTPException(409, "Cette séance n'est pas en version courte.")
+        return serialize(repo.patch_planned(user_id, session_id, changes) or row, repo.get_prefs(user_id))
 
     @router.post("/sessions", status_code=201)
     def add_manual(body: Manual, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:

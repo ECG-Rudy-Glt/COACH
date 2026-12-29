@@ -7,6 +7,7 @@ aux faits (`with_estimates`) sous des clés `estimate.*`, et la saisie « actuel
 from __future__ import annotations
 
 from datetime import date, timedelta
+from statistics import median
 from typing import Any
 
 from app.plan import trajectory as T
@@ -14,6 +15,7 @@ from app.stats.progress import e1rm, valid_sets
 
 RUN_WINDOW_DAYS = 56  # C14 : huit semaines
 STRENGTH_WINDOW_DAYS = 84  # C15 : douze semaines
+RATIO_RANGE = (0.8, 1.2)  # G24 : la correction de durée reste bornée, des séances écourtées ne doivent pas gonfler le programme
 MIN_RUN_KM = 3.0
 MAX_CLIMB_M_PER_KM = 15.0  # au-delà, l'allure ne dit rien de la vitesse à plat : sortie écartée plutôt que corrigée
 PACE_RANGE = (2.5, 10.0)  # min/km : en dehors, marche ou erreur GPS
@@ -93,6 +95,28 @@ def lift_estimates(sessions: list[dict[str, Any]], today: date) -> dict[str, dic
     return out
 
 
+def recent_run_minutes(activities: list[dict[str, Any]], today: date) -> float:
+    """G27 : plus gros volume hebdomadaire de course réellement fait (minutes) sur la semaine en cours et les 3 précédentes : une semaine allégée ne fait pas redescendre la référence."""
+    this = today - timedelta(days=today.weekday())
+    weeks: dict[date, float] = {}
+    for a in activities:
+        if a.get("sport") == "run" and this - timedelta(weeks=3) <= a["day"] <= today:
+            monday = a["day"] - timedelta(days=a["day"].weekday())
+            weeks[monday] = weeks.get(monday, 0.0) + (a.get("duration_s") or 0) / 60
+    return round(max(weeks.values(), default=0.0), 1)
+
+
+def strength_ratio(sessions: list[dict[str, Any]]) -> float | None:
+    """G24 : durée réelle des séances de musculation du plan / durée estimée (35 min + 6 min par exercice), médiane des 8 dernières ; None sous 3 mesures."""
+    rows = sorted((s for s in sessions if s["status"] == "done" and s["kind"].startswith("strength_")), key=lambda s: s["day"])
+    ratios = []
+    for s in rows:
+        d, minutes = s.get("details") or {}, (s.get("logged") or {}).get("minutes")
+        if d.get("slots") and not d.get("short") and isinstance(minutes, int | float) and not isinstance(minutes, bool) and minutes >= 15:
+            ratios.append(minutes / (35 + 6 * len(d["slots"])))
+    return round(min(max(median(ratios[-8:]), RATIO_RANGE[0]), RATIO_RANGE[1]), 2) if len(ratios) >= 3 else None
+
+
 def with_estimates(facts: dict[str, Any], activities: list[dict[str, Any]], sessions: list[dict[str, Any]], goals: list[dict[str, Any]], today: date) -> dict[str, Any]:
     """Copie des faits avec `estimate.run` (distance de l'objectif actif) et `estimate.bench.<id>`. Les faits saisis ne sont jamais modifiés."""
     out = dict(facts)
@@ -102,4 +126,8 @@ def with_estimates(facts: dict[str, Any], activities: list[dict[str, Any]], sess
         out["estimate.run"] = est
     for bid, v in lift_estimates(sessions, today).items():
         out[f"estimate.bench.{bid}"] = v
+    out["estimate.run_week_min"] = recent_run_minutes(activities, today)
+    ratio = strength_ratio(sessions)
+    if ratio:
+        out["estimate.strength_ratio"] = ratio
     return out

@@ -14,7 +14,9 @@ from app import i18n
 from app.activity_import.api import build_router as build_import_router
 from app.auth import build_router as build_auth_router
 from app.benchmarks import Benchmark, load_catalog, to_fact, visible_sections
+from app.coach import calendar as coach_calendar
 from app.coach import notify as coach_notify
+from app.coach import reminders as coach_reminders
 from app.coach.api import build_router as build_coach_router
 from app.coach.llm import describe, is_configured, make_llm
 from app.config import VERSION, load_settings
@@ -56,6 +58,7 @@ _docs = os.environ.get("ENABLE_DOCS", "") == "1"  # Swagger/OpenAPI : désactiv�
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     garmin_scheduler.start(app.state.repo, app.state.garmin)  # actif seulement si AUTO_SYNC=1
     coach_notify.start(app.state.repo, app.state.llm, app.state.notifier)  # actif seulement si AUTO_NOTIFY=1
+    coach_reminders.start(app.state.repo, app.state.notifier)  # idem
     yield
 
 
@@ -113,7 +116,7 @@ async def revalidate_static(request: Request, call_next):
     """L'interface (HTML, JS, CSS) est revalidée à chaque ouverture : un déploiement n'est jamais masqué par un cache de l'appareil."""
     response = await call_next(request)
     p = request.url.path
-    if request.method == "GET" and not p.startswith(("/users", "/auth", "/media", "/exercises", "/evidence", "/bank", "/fonts", "/icons")):
+    if request.method == "GET" and not p.startswith(("/users", "/calendar", "/auth", "/media", "/exercises", "/evidence", "/bank", "/fonts", "/icons")):
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -202,6 +205,8 @@ app.include_router(build_import_router(get_repo, require_user))
 app.state.llm = make_llm()
 app.state.notifier = coach_notify.Notifier()
 app.include_router(build_coach_router(get_repo, require_user))
+app.include_router(coach_calendar.build_router(get_repo))  # sans session : le jeton du lien fait foi
+logging.getLogger("uvicorn.access").addFilter(coach_calendar.RedactToken())
 
 
 @app.get("/bank")

@@ -116,7 +116,7 @@ def pick_target(goals: list[dict[str, Any]], today: date) -> dict[str, Any] | No
         if unit not in ("min", "s", "sec", "h", "heure", "heures"):
             continue
         found.append(({"principal": 0, "important": 1}.get(g["priority"], 2), g["target_date"],
-                      {"date": g["target_date"], "title": g["title"], "distance_km": float(km), "time_min": minutes}))
+                      {"date": g["target_date"], "title": g["title"], "distance_km": float(km), "time_min": minutes, "priority": g["priority"]}))
     return min(found, key=lambda x: (x[0], x[1]))[2] if found else None
 
 

@@ -49,3 +49,8 @@ Prefer a real certificate (Tailscale HTTPS, Let's Encrypt via the Caddy profile)
 ## Uninstall
 
 iPhone: long-press the icon → Remove App. Android: long-press → Uninstall (or App info → Uninstall). Signing out first (Profile → *Se déconnecter*) closes the session on the server.
+
+## Session reminders and calendar
+
+- *Coach → Notifications et conseils par mail → Rappels de séance*: usual time for each weekday and how long before to notify. Tapping the notification opens the session, with *Reschedule*, *20 min version* and *Finish*. iOS does not display buttons inside web notifications; Android and desktop browsers do.
+- *Séances dans mon agenda* creates a private `/calendar/<token>.ics` link. Anyone holding the link can read session titles and times, so treat it like a password; renew or delete it from the same screen. The device must be able to reach the server (home network or VPN) to refresh it, and decides how often it does.
