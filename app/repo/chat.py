@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 DEFAULT_PREFS: dict[str, Any] = {"ntfy_topic": None, "email": None, "push_enabled": False, "email_enabled": False,
-                                 "reminders_enabled": False, "reminder_lead_min": 45, "session_times": {}, "calendar_token_hash": None}
+                                 "reminders_enabled": False, "reminder_lead_min": 45, "session_times": {}, "calendar_token_hash": None,
+                                 "evening_enabled": False, "evening_time": "20:00", "auto_week": False}
 
 
 class ChatMemory:
@@ -34,7 +35,7 @@ class ChatMemory:
         return [u for u, p in self._chat()[1].items() if p["push_enabled"] or p["email_enabled"]]
 
     def list_reminder_users(self) -> list[int]:
-        return [u for u, p in self._chat()[1].items() if p["reminders_enabled"]]
+        return [u for u, p in self._chat()[1].items() if p["reminders_enabled"] or p["evening_enabled"]]
 
     def find_calendar_user(self, token_hash: str) -> int | None:
         return next((u for u, p in self._chat()[1].items() if p["calendar_token_hash"] == token_hash), None)
@@ -82,14 +83,15 @@ class ChatPostgres:
     def set_prefs(self, user_id: int, prefs: dict[str, Any]) -> dict[str, Any]:
         cur = {**self.get_prefs(user_id), **prefs}
         with self._conn() as c:
-            return c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, reminders_enabled, reminder_lead_min, session_times, calendar_token_hash) "
-                             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s) "
+            return c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, reminders_enabled, reminder_lead_min, session_times, calendar_token_hash, "
+                             "evening_enabled, evening_time, auto_week) VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s) "
                              "ON CONFLICT (user_id) DO UPDATE SET ntfy_topic = EXCLUDED.ntfy_topic, email = EXCLUDED.email, "
                              "push_enabled = EXCLUDED.push_enabled, email_enabled = EXCLUDED.email_enabled, reminders_enabled = EXCLUDED.reminders_enabled, "
                              "reminder_lead_min = EXCLUDED.reminder_lead_min, session_times = EXCLUDED.session_times, calendar_token_hash = EXCLUDED.calendar_token_hash, "
+                             "evening_enabled = EXCLUDED.evening_enabled, evening_time = EXCLUDED.evening_time, auto_week = EXCLUDED.auto_week, "
                              "updated_at = now() RETURNING *",
                              (user_id, cur["ntfy_topic"], cur["email"], cur["push_enabled"], cur["email_enabled"], cur["reminders_enabled"], cur["reminder_lead_min"],
-                              json.dumps(cur["session_times"]), cur["calendar_token_hash"])).fetchone()
+                              json.dumps(cur["session_times"]), cur["calendar_token_hash"], cur["evening_enabled"], cur["evening_time"], cur["auto_week"])).fetchone()
 
     def list_notify_users(self) -> list[int]:
         with self._conn() as c:
@@ -97,7 +99,7 @@ class ChatPostgres:
 
     def list_reminder_users(self) -> list[int]:
         with self._conn() as c:
-            return [r["user_id"] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled").fetchall()]
+            return [r["user_id"] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled OR evening_enabled").fetchall()]
 
     def find_calendar_user(self, token_hash: str) -> int | None:
         with self._conn() as c:

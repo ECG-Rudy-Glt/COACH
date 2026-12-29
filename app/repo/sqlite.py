@@ -13,6 +13,7 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -35,7 +36,7 @@ _TS_UTC = {"created_at", "updated_at", "closed_at", "connected_at", "last_sync_a
 _TS_NAIVE = {"started_at"}  # TIMESTAMP sans fuseau côté Postgres
 _JSON = {"session_times", "details", "logged", "data", "meta", "analysis", "splits", "sources", "muscles_primary", "muscles_secondary", "equipment", "rules", "notes",
          "t", "dist", "hr", "speed", "alt", "cad", "power"}
-_BOOLS = {"is_main", "reminders_enabled", "ok", "push_enabled", "email_enabled"}
+_BOOLS = {"is_main", "reminders_enabled", "evening_enabled", "auto_week", "ok", "push_enabled", "email_enabled"}
 STREAM_FIELDS = ("n", "duration_s", "t", "dist", "hr", "speed", "alt", "cad", "power", "splits")
 _STREAM_ARRAYS = ("t", "dist", "hr", "speed", "alt", "cad", "power")
 
@@ -137,7 +138,16 @@ class SqliteRepo:
 
     def _wal(self) -> None:
         c = self._connection()
-        if c.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower() != "wal":
+        end = time.monotonic() + BUSY_TIMEOUT_MS / 1000
+        while True:  # base neuve ouverte par plusieurs processus : ce changement de mode échoue aussitôt sur un verrou, sans attendre `busy_timeout`
+            try:
+                mode = c.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower()
+                break
+            except sqlite3.OperationalError as e:
+                if "locked" not in str(e) or time.monotonic() > end:
+                    raise
+                time.sleep(0.02)
+        if mode != "wal":
             log.warning("mode WAL indisponible pour %s (système de fichiers réseau ?) : performances et concurrence réduites", self.path)
 
     def _connection(self) -> sqlite3.Connection:
@@ -623,12 +633,14 @@ class SqliteRepo:
         with self._tx() as c:
             cur = {**self._prefs(c, user_id), **prefs}
             return _row(c.execute("INSERT INTO notify_prefs (user_id, ntfy_topic, email, push_enabled, email_enabled, reminders_enabled, reminder_lead_min, session_times, "
-                                  "calendar_token_hash, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                                  "calendar_token_hash, updated_at, evening_enabled, evening_time, auto_week) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                                   "ON CONFLICT (user_id) DO UPDATE SET ntfy_topic = excluded.ntfy_topic, email = excluded.email, push_enabled = excluded.push_enabled, "
                                   "email_enabled = excluded.email_enabled, reminders_enabled = excluded.reminders_enabled, reminder_lead_min = excluded.reminder_lead_min, "
-                                  "session_times = excluded.session_times, calendar_token_hash = excluded.calendar_token_hash, updated_at = excluded.updated_at RETURNING *",
+                                  "session_times = excluded.session_times, calendar_token_hash = excluded.calendar_token_hash, updated_at = excluded.updated_at, "
+                                  "evening_enabled = excluded.evening_enabled, evening_time = excluded.evening_time, auto_week = excluded.auto_week RETURNING *",
                                   (user_id, cur["ntfy_topic"], cur["email"], int(bool(cur["push_enabled"])), int(bool(cur["email_enabled"])), int(bool(cur["reminders_enabled"])),
-                                   cur["reminder_lead_min"], _js(cur["session_times"]), cur["calendar_token_hash"], _now())))
+                                   cur["reminder_lead_min"], _js(cur["session_times"]), cur["calendar_token_hash"], _now(),
+                                   int(bool(cur["evening_enabled"])), cur["evening_time"], int(bool(cur["auto_week"])))))
 
     def list_notify_users(self) -> list[int]:
         with self._tx(write=False) as c:
@@ -636,7 +648,7 @@ class SqliteRepo:
 
     def list_reminder_users(self) -> list[int]:
         with self._tx(write=False) as c:
-            return [r[0] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled")]
+            return [r[0] for r in c.execute("SELECT user_id FROM notify_prefs WHERE reminders_enabled OR evening_enabled")]
 
     def find_calendar_user(self, token_hash: str) -> int | None:
         with self._tx(write=False) as c:

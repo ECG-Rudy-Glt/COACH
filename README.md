@@ -15,7 +15,7 @@ COACH is the **first tool of a planned suite** of self-hosted, privacy-first too
 | Goal | How |
 |---|---|
 | **Trustworthy numbers** | Volumes, intensities and nutrition targets come from a rule engine (`app/plan`, `app/nutrition`), not from a language model. Same facts in → same plan out. |
-| **Every rule is sourced** | Each session cites rule IDs ([docs/rules.md](docs/rules.md)); rules link to 60 publications (`data/evidence/*.yaml`: abstract-level summaries with their limits and a confidence level; a full human review of the evidence base is still open). |
+| **Every rule is sourced** | Each session cites rule IDs ([docs/rules.md](docs/rules.md)); rules link to 115 publications (`data/evidence/*.yaml`: abstract-level summaries with their limits and a confidence level; a full human review of the evidence base is still open). |
 | **LLM on a leash** | The LLM explains and proposes at most a few *bounded* adjustments; the server validates every proposal against the rules and drops what it cannot justify. Works fine **without** an LLM. |
 | **Your data stays yours** | Self-hosted, one Postgres, no telemetry. Health data is sent to an LLM only if you configure one — and a local model (Ollama) keeps even that on your machine. |
 | **Any wearable, any model** | Garmin built in; other brands through a small adapter or FIT-file import. Anthropic, OpenAI, Gemini, Mistral, OpenRouter, Ollama or any OpenAI-compatible server. |

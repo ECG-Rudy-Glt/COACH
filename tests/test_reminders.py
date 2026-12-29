@@ -61,7 +61,7 @@ def test_reminder_is_sent_once_in_its_window(ctx):
     repo.add_sessions(uid, [row(), row(details={"optional": True}, title="Footing facile", duration_min=30)])
     assert reminders.run_once(repo, n, at(11, 20)) == 0  # rappels non activés
     r = c.put(f"/users/{uid}/coach/reminders", json={"enabled": True, "lead_min": 45, "times": {"0": "12:00"}})
-    assert r.status_code == 200 and r.json()["reminders"] == {"enabled": True, "lead_min": 45, "times": {"0": "12:00"}}
+    assert r.status_code == 200 and r.json()["reminders"] == {"enabled": True, "lead_min": 45, "times": {"0": "12:00"}, "evening_enabled": False, "evening_time": "20:00", "auto_week": False}
     assert reminders.run_once(repo, n, at(11, 14)) == 0
     assert reminders.run_once(repo, n, at(11, 15)) == 1
     assert reminders.run_once(repo, n, at(11, 16)) == 0  # une seule fois

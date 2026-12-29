@@ -13,7 +13,7 @@ DESIGNS = {"méta-analyse", "essai contrôlé randomisé", "revue systématique"
 CONFIDENCE = {"élevée": 0, "moyenne": 1, "faible": 2}
 TOPICS = {"running": "Course à pied", "trail": "Trail", "cycling": "Vélo", "hybrid": "Hyrox et CrossFit", "recovery": "Récupération", "strength": "Force",
           "hypertrophy": "Hypertrophie", "injury": "Blessures", "sleep": "Sommeil", "nutrition": "Nutrition", "body_composition": "Composition corporelle",
-          "hydration": "Hydratation"}
+          "hydration": "Hydratation", "health": "Santé", "habit": "Habitudes"}
 REQUIRED = ("id", "topic", "citation", "year", "url", "design", "finding_fr", "limits_fr", "confidence")
 
 
@@ -49,7 +49,7 @@ def load_evidence(directory: Path, rule_ids: set[str]) -> list[dict[str, Any]]:
     return sorted(out.values(), key=lambda e: (CONFIDENCE[e["confidence"]], e["id"]))
 
 
-def digest(evidence: list[dict[str, Any]], limit: int = 120) -> dict[str, str]:
+def digest(evidence: list[dict[str, Any]], limit: int = 160) -> dict[str, str]:
     """Résumé compact transmis au coach : identifiant -> constat et niveau de confiance."""
     return {e["id"]: f'{e["finding_fr"][:170]} ({e["confidence"]}, {e["design"]})' for e in evidence[:limit]}
 

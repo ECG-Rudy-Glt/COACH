@@ -16,6 +16,7 @@ from app.coach.llm import LLMError, fast_model
 from app.nutrition import analyze as nut_analyze
 from app.nutrition import barcode as nut_barcode
 from app.nutrition import engine as eng
+from app.nutrition import menu as nut_menu
 from app.questionnaire.models import current_facts
 from app.repo import Repo
 
@@ -92,10 +93,10 @@ def _public(m: dict[str, Any]) -> dict[str, Any]:
             "analysis": m["analysis"]}
 
 
-def _profile(repo: Repo, user_id: int, today: date) -> tuple[eng.NutritionProfile, dict[str, Any]]:
+def _profile(repo: Repo, user_id: int, today: date, week: date | None = None) -> tuple[eng.NutritionProfile, dict[str, Any]]:
     facts = {k: v for k, v in current_facts(repo.list_facts(user_id)).items() if v is not None}
     weights = repo.list_weights(user_id, today - timedelta(days=60))
-    monday = today - timedelta(days=today.weekday())
+    monday = week or today - timedelta(days=today.weekday())
     sessions = repo.list_sessions(user_id, monday, monday + timedelta(days=7))
     events = [g for g in repo.list_goals(user_id, "active") if g["kind"] == "event" and g.get("target_date") and g["target_date"] >= today]
     wte = min(((g["target_date"] - today).days // 7 for g in events), default=None)
@@ -104,7 +105,7 @@ def _profile(repo: Repo, user_id: int, today: date) -> tuple[eng.NutritionProfil
 
 def _day_load(repo: Repo, user_id: int, day: date) -> str:
     s = repo.list_sessions(user_id, day, day + timedelta(days=1))
-    return "training" if any(x["duration_min"] >= 45 and x["status"] != "skipped" for x in s) else "rest"
+    return "training" if any(x["duration_min"] >= eng.TRAINING_MIN and x["status"] != "skipped" for x in s) else "rest"
 
 
 def day_energy(repo: Repo, user_id: int, d: date, today: date, tot: dict[str, Any], p: eng.NutritionProfile | None = None) -> dict[str, Any]:
@@ -251,6 +252,23 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
         rem = {k: max(tg[k] - tot[k], 0) for k in ("kcal", "protein_g", "carbs_g", "fat_g")}
         return {"day": d.isoformat(), "today": today.isoformat(), "targets": tg, "meals": [_public(m) for m in meals], "totals": tot, "remaining": rem,
                 "energy": day_energy(repo, user_id, d, today, tot, p), "barcode": nut_barcode.enabled()}
+
+    @router.get("/plan")
+    def plan_view(request: Request, week: date | None = None, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
+        """Plan nutritionnel d'une semaine (N14 à N16) : cibles, repas en grammes, courses et repères. Par défaut, la semaine de la prochaine séance prévue."""
+        today = date.today()
+        if week and abs((week - today).days) > 60:
+            raise HTTPException(422, "Date hors de la plage autorisée.")
+        ahead = repo.list_sessions(user_id, today, today + timedelta(days=14)) if week is None else []
+        ref = week or next((s["day"] for s in sorted(ahead, key=lambda s: s["day"]) if s["status"] == "planned"), today)
+        monday = ref - timedelta(days=ref.weekday())
+        p, facts = _profile(repo, user_id, today, monday)
+        rows = repo.list_sessions(user_id, monday, monday + timedelta(days=7))
+        out = nut_menu.week_plan(p, facts, rows, repo.get_prefs(user_id), monday)
+        known = {e["id"]: e for e in request.app.state.evidence}
+        for g in out["guidelines"]:
+            g["sources"] = [{k: known[i][k] for k in ("id", "citation", "url", "confidence")} for i in g["sources"] if i in known]
+        return {**out, "today": today.isoformat(), "weight_logged": bool(repo.list_weights(user_id, today - timedelta(days=21)))}
 
     @router.post("/meals", status_code=201)
     def add_meal(body: MealIn, request: Request, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:

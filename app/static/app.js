@@ -1223,7 +1223,7 @@ async function notifScreen() {
         ? __("Alternative : installez l'application ntfy, ajoutez le serveur {v} puis abonnez-vous à un sujet de 8 à 64 caractères (lettres, chiffres, - et _), commençant par coach-.", { v: p.ntfy_url || "" })
         : "Le canal ntfy n'est pas activé sur le serveur."), topic),
     h("div", { class: "card stack" }, h("h3", null, "Par mail"),
-      h("p", { class: "muted" }, p.server.email ? "Chaque dimanche : quelques conseils pour chaque sport que vous pratiquez." : "L'envoi de mails n'est pas encore activé sur le serveur."),
+      h("p", { class: "muted" }, p.server.email ? "Chaque dimanche : les objectifs de la semaine à venir, puis quelques conseils pour chaque sport que vous pratiquez." : "L'envoi de mails n'est pas encore activé sur le serveur."),
       mail, mailRow, test("email")),
     err, actionBar(save), tabbar("chat"));
 }
@@ -1235,13 +1235,15 @@ function remindersCard(p) {
   const lead = h("select", { id: "rm-lead" }, [...new Set([15, 30, 45, 60, 90, 120, r.lead_min])].sort((a, b) => a - b).map((n) => h("option", { value: n }, __("{n} min avant", { n }))));
   lead.value = String(r.lead_min);
   const times = Array.from({ length: 7 }, (_, i) => h("input", { type: "time", id: `rm-${i}`, value: r.times[i] || "12:00" }));
+  const eve = h("input", { type: "checkbox", id: "rm-eve", checked: r.evening_enabled }), eveAt = h("input", { type: "time", id: "rm-eve-at", value: r.evening_time });
+  const auto = h("input", { type: "checkbox", id: "rm-auto", checked: r.auto_week });
   const save = h("button", { class: "btn primary" }, "Enregistrer les rappels");
   save.addEventListener("click", async () => {
     err.textContent = ""; save.disabled = true;
     try {
       const chosen = Object.fromEntries(times.map((t, i) => [i, t.value]).filter(([, v]) => v));
-      await api(`/users/${userId}/coach/reminders`, { method: "PUT", body: { enabled: on.checked, lead_min: Number(lead.value), times: chosen } });
-      toast(on.checked ? "Rappels activés" : "Heures enregistrées, rappels coupés");
+      await api(`/users/${userId}/coach/reminders`, { method: "PUT", body: { enabled: on.checked, lead_min: Number(lead.value), times: chosen, evening_enabled: eve.checked, evening_time: eveAt.value || "20:00", auto_week: auto.checked } });
+      toast(on.checked || eve.checked ? "Rappels activés" : "Heures enregistrées, rappels coupés");
     } catch (e) { err.textContent = __(e.message); }
     save.disabled = false;
   });
@@ -1249,6 +1251,10 @@ function remindersCard(p) {
     h("p", { class: "muted" }, "Une notification avant chaque séance prévue. Rien si elle est déjà faite, passée, ou s'il n'y en a pas ce jour-là."),
     h("label", { class: "row", for: "rm-on" }, on, h("span", { class: "grow" }, "Me rappeler mes séances")),
     h("div", { class: "field" }, h("label", { for: "rm-lead" }, "Quand prévenir"), lead),
+    h("label", { class: "row", for: "rm-eve" }, eve, h("span", { class: "grow" }, "Me prévenir la veille, avec le type de séance")),
+    h("div", { class: "row between" }, h("label", { for: "rm-eve-at" }, "Heure du rappel la veille"), h("div", { style: "width:130px" }, eveAt)),
+    h("label", { class: "row", for: "rm-auto" }, auto, h("span", { class: "grow" }, "Préparer la semaine suivante chaque dimanche si elle est vide")),
+    h("p", { class: "muted" }, "Les objectifs de la semaine arrivent dans le mail du dimanche."),
     h("div", { class: "stack", style: "gap:6px" }, h("strong", null, "Heure habituelle de séance"),
       times.map((t, i) => h("div", { class: "row between" }, h("label", { for: `rm-${i}` }, I18N.weekday(i)), h("div", { style: "width:130px" }, t)))),
     err, save);
@@ -1732,6 +1738,8 @@ function sessionScreen(s, today, action = null) {
         h("div", { class: "grow stack", style: "gap:2px" }, h("strong", null, name),
           h("span", { class: "muted" }, slot.role === "core" ? __("{sets} séries · {reps} · repos {rest}", { sets: slot.sets, reps: slot.reps, rest: slot.rest })
             : __("{sets} séries · {reps} reps · RIR {rir} (RPE {rpe}) · repos {rest}", { sets: slot.sets, reps: slot.reps, rir: slot.rir, rpe: slot.rpe, rest: slot.rest })),
+          slot.pair_with ? h("span", { class: "chip", style: "align-self:flex-start;margin-top:4px" }, __("Enchaîné avec : {pair_with}", { pair_with: slot.pair_with })) : null,
+          slot.technique ? h("span", { class: "muted" }, slot.technique) : null,
           slot.last ? h("span", { class: "muted" }, __("Dernière fois ({toLocaleDateString}) : {lastTxt}", { toLocaleDateString: new Date(slot.last.day + "T12:00:00").toLocaleDateString(langTag(), { day: "numeric", month: "short" }), lastTxt })) : null,
           slot.target ? h("span", { class: "chip", style: "align-self:flex-start;margin-top:4px" }, slot.target.text)
             : slot.suggested_kg ? h("span", { class: "chip", style: "align-self:flex-start;margin-top:4px" }, __("Charge de départ conseillée : {suggested_kg} kg", { suggested_kg: slot.suggested_kg })) : null),
@@ -2243,6 +2251,7 @@ async function nutritionScreen(day) {
   show(
     h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Nutrition"), themeToggle()),
     h("h1", null, "Nutrition"),
+    h("button", { class: "btn", onclick: () => nutritionPlanScreen() }, "Plan de la semaine : repas, courses et repères"),
     dayNav,
     weekCard(prog.week_average),
     h("div", { class: "card stack" },
@@ -2266,6 +2275,57 @@ async function nutritionScreen(day) {
       fold("Conseils sur le poids", prog.advice.map((a) => h("p", { class: "muted" }, a))),
       h("div", { class: "grid2" }, wInput, wWaist), h("label", { class: "muted", for: "w-day" }, "Date de la pesée (facultatif, jusqu'à 2 ans en arrière)"), wDate, wBtn,
       fold("À savoir", h("p", { class: "muted", style: "font-size:.8125rem" }, prog.disclaimer))),
+    tabbar("food"),
+  );
+}
+
+// Plan nutritionnel de la semaine (N13 à N16) : tout est calculé par le moteur, l'écran ne fait qu'afficher.
+const planDay = { value: null };
+async function nutritionPlanScreen(week) {
+  let d;
+  try { d = await api(`/users/${userId}/nutrition/plan${week ? `?week=${week}` : ""}`); } catch (e) { return fail(e); }
+  const last = shiftDay(d.week, 6);
+  const fmt = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(langTag(), { day: "numeric", month: "short" });
+  if (!d.days.some((x) => x.day === planDay.value)) planDay.value = d.days.some((x) => x.day === d.today) ? d.today : d.days[0]?.day;
+  const qty = (it) => (it.units ? __("{grams} g ({units} pièces)", { grams: it.grams, units: it.units }) : it.raw_grams ? __("{grams} g (≈ {raw_grams} g cru)", { grams: it.grams, raw_grams: it.raw_grams }) : `${it.grams} g`);
+  const dayBox = h("div", { class: "stack" });
+  const drawDay = () => {
+    const x = d.days.find((y) => y.day === planDay.value);
+    if (!x) return;
+    dayBox.replaceChildren(
+      h("div", { class: "chips", role: "group", "aria-label": __("Jour du plan") }, d.days.map((y) => h("button", { type: "button", class: "chip", "aria-pressed": y.day === x.day ? "true" : "false", style: chipStyle(y.day === x.day),
+        onclick: () => { planDay.value = y.day; drawDay(); } }, new Date(y.day + "T12:00:00").toLocaleDateString(langTag(), { weekday: "short", day: "numeric" })))),
+      h("div", { class: "card stack" },
+        h("div", { class: "row between" }, h("h3", null, dayLabel(x.day, d.today)), h("span", { class: "chip" }, x.load === "training" ? "Jour d'entraînement" : "Jour de repos")),
+        x.session ? h("p", { class: "muted" }, `${__(x.session)}${x.time ? ` · ${x.time}` : ""}`) : null,
+        h("p", { class: "num", style: "font-size:1.25rem" }, __("≈ {kcal} kcal", { kcal: x.totals.kcal })),
+        h("div", { class: "chips" }, h("span", { class: "chip" }, `P ${x.totals.protein_g} g`), h("span", { class: "chip" }, `G ${x.totals.carbs_g} g`), h("span", { class: "chip" }, `L ${x.totals.fat_g} g`), h("span", { class: "chip" }, __("Fibres {fiber_g} g", { fiber_g: x.totals.fiber_g })))),
+      ...x.meals.map((m) => h("div", { class: "card stack" },
+        h("div", { class: "row between" }, h("span", { class: "chip" }, m.slot), h("span", { class: "muted num" }, `≈ ${m.kcal} kcal · P ${m.protein_g} g`)),
+        h("h3", null, m.title), m.note ? h("p", { class: "muted" }, m.note) : null,
+        h("dl", { class: "kv" }, m.items.map((it) => h("div", { class: "row between" }, h("dt", null, it.name), h("dd", { class: "num" }, qty(it))))))));
+  };
+  drawDay();
+  const t = d.targets;
+  show(
+    h("div", { class: "head" }, h("button", { class: "iconbtn", "aria-label": "Retour", onclick: () => nutritionScreen() }, icon("back")), h("span", { class: "eyebrow" }, "Nutrition"), themeToggle()),
+    h("h1", null, "Plan nutritionnel"),
+    h("div", { class: "row between" }, h("button", { class: "iconbtn", "aria-label": "Semaine précédente", onclick: () => nutritionPlanScreen(shiftDay(d.week, -7)) }, icon("back")),
+      h("strong", null, `${fmt(d.week)} – ${fmt(last)}`), h("button", { class: "iconbtn", "aria-label": "Semaine suivante", onclick: () => nutritionPlanScreen(shiftDay(d.week, 7)) }, icon("next"))),
+    d.weight_logged ? null : h("div", { class: "card stack" }, h("strong", null, "Pesez-vous pour affiner le plan"),
+      h("p", { class: "muted" }, __("Les quantités reposent sur {weight_kg} kg, sans pesée depuis 3 semaines.", { weight_kg: d.weight_kg }))),
+    d.reason ? h("div", { class: "card" }, h("p", null, d.reason)) : null,
+    d.warning ? h("div", { class: "card" }, h("p", null, d.warning)) : null,
+    t ? h("div", { class: "card stack" }, h("h3", null, "Cibles"),
+      h("dl", { class: "kv" }, [["Jour d'entraînement", t.training], ["Jour de repos", t.rest]].map(([k, v]) => h("div", { class: "row between" }, h("dt", null, k), h("dd", { class: "num" }, `${v.kcal} kcal · P ${v.protein_g} · G ${v.carbs_g} · L ${v.fat_g} g`)))),
+      t.training.notice ? h("p", { class: "muted" }, t.training.notice) : null) : null,
+    dayBox,
+    d.shopping.length ? foldCard("nut-shop", "Courses", "Liste de la semaine", null, d.shopping.map((s) => h("div", { class: "stack" }, h("strong", null, s.shelf),
+      h("dl", { class: "kv" }, s.items.map((it) => h("div", { class: "row between" }, h("dt", null, it.name), h("dd", { class: "num" }, it.units ? __("{units} pièces", { units: it.units }) : it.raw ? __("{grams} g cru", { grams: it.grams }) : `${it.grams} g`))))))) : null,
+    h("h2", null, "Lignes directrices"),
+    ...d.guidelines.map((g, i) => foldCard(`nut-guide-${i}`, g.rules.join(", "), g.title, null, [h("ul", { class: "stack" }, g.points.map((x) => h("li", null, x))),
+      g.sources.length || g.refs.length ? fold("Sources", [...g.sources.map((x) => h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, `${x.id} · ${x.citation}`)), ...g.refs.map((x) => h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, x.label))]) : null])),
+    h("p", { class: "muted", style: "font-size:.8125rem" }, "Repères généraux calculés d'après vos données, pas un avis médical. Viande, poisson et œufs sont pesés cuits ; adaptez à votre faim."),
     tabbar("food"),
   );
 }
@@ -2697,7 +2757,7 @@ async function start() {
 }
 
 // Version de l'interface exécutée (même valeur que le cache de sw.js, vérifié par tests/test_version.py), affichée dans le Profil.
-const UI_BUILD = "sc-v48";
+const UI_BUILD = "sc-v49";
 // Un nouveau service worker prend le contrôle : on recharge une seule fois pour exécuter la dernière interface, jamais pendant une saisie ou un enregistrement.
 function reloadWhenSafe() {
   const KEY = "sc-reloaded-at";

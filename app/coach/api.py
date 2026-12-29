@@ -27,6 +27,9 @@ class Reminders(BaseModel):
     enabled: bool
     lead_min: int = Field(default=45, ge=reminders.LEAD_RANGE[0], le=reminders.LEAD_RANGE[1])
     times: dict[Literal["0", "1", "2", "3", "4", "5", "6"], Annotated[str, Field(pattern=reminders.TIME_RE.pattern)]] = Field(default_factory=dict)  # 0 = lundi
+    evening_enabled: bool | None = None  # rappel la veille ; absent : inchangé
+    evening_time: Annotated[str, Field(pattern=reminders.TIME_RE.pattern)] | None = None
+    auto_week: bool | None = None  # préparer la semaine suivante le dimanche si elle est vide
 
 
 class Keys(BaseModel):
@@ -108,7 +111,8 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
     def prefs_out(repo: Repo, user_id: int, request: Request) -> dict[str, Any]:
         p = repo.get_prefs(user_id)
         return {"ntfy_topic": p["ntfy_topic"], "email": p["email"], "push_enabled": p["push_enabled"], "email_enabled": p["email_enabled"],
-                "reminders": {"enabled": p["reminders_enabled"], "lead_min": p["reminder_lead_min"], "times": p["session_times"]}, "calendar": bool(p["calendar_token_hash"]),
+                "reminders": {"enabled": p["reminders_enabled"], "lead_min": p["reminder_lead_min"], "times": p["session_times"],
+                              "evening_enabled": p["evening_enabled"], "evening_time": p["evening_time"], "auto_week": p["auto_week"]}, "calendar": bool(p["calendar_token_hash"]),
                 "devices": len(repo.list_subscriptions(user_id)), "server": request.app.state.notifier.available(), "ntfy_url": os.environ.get("NTFY_PUBLIC_URL") or os.environ.get("NTFY_URL", "")}
 
     @router.get("/notifications")
@@ -133,9 +137,10 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
     @router.put("/reminders")
     def put_reminders(body: Reminders, request: Request, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:
         """Rappel avant chaque séance prévue. Les heures servent aussi à l'agenda : elles sont gardées même si les rappels sont coupés."""
-        if body.enabled and not notify.has_push_target(repo, user_id, repo.get_prefs(user_id)):
+        if (body.enabled or body.evening_enabled) and not notify.has_push_target(repo, user_id, repo.get_prefs(user_id)):
             raise HTTPException(422, "Activez d'abord les notifications sur cet appareil (ou renseignez un sujet ntfy).")
-        repo.set_prefs(user_id, {"reminders_enabled": body.enabled, "reminder_lead_min": body.lead_min, "session_times": body.times})
+        repo.set_prefs(user_id, {"reminders_enabled": body.enabled, "reminder_lead_min": body.lead_min, "session_times": body.times,
+                                 **{k: v for k in ("evening_enabled", "evening_time", "auto_week") if (v := getattr(body, k)) is not None}})
         return prefs_out(repo, user_id, request)
 
     @router.post("/calendar", status_code=201)

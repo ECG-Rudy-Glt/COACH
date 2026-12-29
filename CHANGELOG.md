@@ -8,13 +8,25 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - `certifi` raised to 2026.10.18 (2026.7.22, pulled in transitively, was flagged CRITICAL).
 
 ### Fixed
+- Strength sessions under a time limit were stripped down to three main lifts (no direct arm, shoulder or calf work): the estimate counted 35 fixed minutes. Duration is now computed set by set, exercises for different muscles are paired before any set is removed, and an exercise is dropped only as a last resort (M22, G12).
+- SQLite: several processes starting together on a new database could fail with "database is locked" while switching to WAL mode; the switch is now retried.
+- Training days start at a 30-minute session instead of 45 (N3): with durations now computed set by set, a whole return week was treated as rest days.
+- Weight-loss targets ignored the goal date and used the maximum pace, sometimes down to the safety floor: the deficit now follows the date, is capped (N13), and stops once the target weight is reached.
 - Plans generated one week at a time never progressed: every generation was treated as a fresh start, so running volume stayed flat (or was halved each week after a declared break), the taper was not applied and the quality session was never scheduled. The next week now extends the best week actually run (G27).
 - Coach follow-up on a stopped plan: the cycle position no longer counts down to an event whose date has passed or that was abandoned, review summaries older than 21 days and goals whose deadline has passed are no longer sent to the AI as current, and the context says when no session has been planned for more than a week. The Sunday mail and the check-in push then ask to restart the plan (no AI call) instead of giving cycle advice; previously a mail sent on 13 December talked about a trail race on 6 December as upcoming.
 - Weekly muscle view: Sunday sessions were left out (the week was queried with an exclusive end on Sunday), so sets and session counts were short every week and a test failed on Sundays.
 - Gemini catalog: default models moved off `gemini-2.5-flash`/`gemini-2.5-pro` (shutdown announced for 1 December 2026) to `gemini-3.8-flash` (main) and `gemini-3.5-flash-lite` (fast); model list and desktop guides updated, `gemini-2.0-flash` (already shut down) removed.
 
 
+### Changed
+- Return weeks after a layoff are less cautious (G22): 90 % then 95 % of suggested loads, three reps in reserve in week 1, normal volume in week 2.
+
 ### Added
+- Weekly nutrition plan (*Nutrition → Weekly plan*): targets for training and rest days, four meals a day in grams, shopping list and sourced guidelines (N13 to N16). Diets and allergies are respected; no menu for protected profiles or an unrecognised allergy. Food values: USDA FoodData Central (public domain).
+- Weekly goals in the Sunday e-mail (phase, essential and bonus sessions, working sets, running minutes, energy and protein targets, dated session list), computed by the engine and sent even when the AI is unavailable. If Sunday's e-mail fails, it is sent again on Monday.
+- Optional evening-before reminder: a push at the time you choose with the type, title, time and duration of the next day's sessions.
+- Optional automatic preparation of the following week on Sunday, only when it is empty and the plan is active. Migration 0020 (SQLite 0003).
+- Evidence base: 44 more publications (volume, supersets, rest, retraining, sleep, recovery, tendons, habits, protein, supplements, alcohol), 115 in total, abstract-level.
 - Session reminders: a push notification before each planned session, with a usual time per weekday, an adjustable lead time and an optional time for a single session. Nothing is sent when the session is done, skipped or absent; one reminder per time slot, even after a restart. Tapping it opens the session.
 - Quick actions on a planned session: *Reschedule* and *20 min version* (reversible, rule G21), also offered as buttons in the reminder by browsers that support them.
 - Private calendar link (iCalendar feed) showing sessions in any calendar app: random token stored as a hash, shown once, renewable and revocable, masked in the access log.
