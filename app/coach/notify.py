@@ -97,6 +97,7 @@ class Notifier:
 
 
 # ---------- signaux (déterministes) ----------
+from app.plan.cycles import MAX_GAP_WEEKS, stale  # noqa: E402
 from app.plan.pain import pain_zones  # noqa: E402
 
 
@@ -104,6 +105,8 @@ def signals(repo: Repo, user_id: int, today: date) -> list[str]:
     window = repo.list_sessions(user_id, today - timedelta(days=14), today + timedelta(days=1))
     week = [s for s in window if s["day"] >= today - timedelta(days=7)]
     out = []
+    if plan_interrupted(repo, user_id, today):
+        return ["plan_à_relancer"]  # les autres signaux supposent un plan en cours
     missed = [s for s in week if s["status"] == "planned" and s["day"] < today]
     if len(missed) >= 2 or (missed and not any(s["status"] == "done" for s in week)):
         out.append("séances_manquées")
@@ -125,7 +128,23 @@ def signals(repo: Repo, user_id: int, today: date) -> list[str]:
     return out
 
 
+def last_planned(repo: Repo, user_id: int, today: date) -> date | None:
+    """Dernière séance (prévue ou faite) jusqu'à la semaine prochaine, sur 8 semaines d'historique."""
+    rows = repo.list_sessions(user_id, today - timedelta(weeks=MAX_GAP_WEEKS), today + timedelta(days=8))
+    return max((s["day"] for s in rows), default=None)
+
+
+def plan_interrupted(repo: Repo, user_id: int, today: date) -> bool:
+    """Un plan existait dans les 8 dernières semaines mais plus aucune séance depuis plus d'une semaine.
+
+    Les notifications ne doivent alors pas commenter un cycle qui ne tourne plus (« trail du 6 décembre » reçu le 13).
+    """
+    last = last_planned(repo, user_id, today)
+    return last is not None and stale(last, today)
+
+
 FALLBACK = {
+    "plan_à_relancer": ("Votre plan est en pause", "Plus aucune séance n'est prévue. Ouvrez le coach et générez la semaine : il reprendra là où vous en êtes."),
     "séances_manquées": ("On reprend en douceur ?", "Quelques séances n'ont pas eu lieu cette semaine. Rien de grave : ouvrez le coach, dites-lui ce qui a coincé, il adaptera la suite."),
     "séance_manquée_hier": ("Une séance a sauté hier ?", "Ça arrive. Dites au coach ce qui a coincé : il peut déplacer ou alléger la séance plutôt que de la perdre."),
     "repas_non_saisis": ("Vos repas du jour", "Pensez à noter vos repas d'aujourd'hui (texte ou photo) : le suivi de la semaine n'a de sens que s'il est complet."),
@@ -208,6 +227,22 @@ def fallback_digest(repo: Repo, user_id: int, today: date) -> tuple[str, str]:
     return i18n.tr("Votre semaine en un coup d'œil"), "\n".join(lines)
 
 
+def paused_digest(repo: Repo, user_id: int, today: date) -> tuple[str, str]:
+    """Mail du dimanche quand le plan est arrêté : la date de la dernière séance, les objectifs échus à mettre à jour, et l'invitation à reprendre."""
+    last = last_planned(repo, user_id, today)
+    lines = [i18n.tr("Votre plan n'a plus de séance depuis le {x}.", x=last.strftime("%d/%m") if last else "?"),
+             i18n.tr("Ouvrez le coach et générez la semaine : le cycle reprend là où il en était, ou repart de zéro après une longue pause.")]
+    overdue = [g for g in repo.list_goals(user_id, "active") if g.get("target_date") and g["target_date"] < today]
+    if overdue:
+        lines += ["", i18n.tr("Échéances passées à mettre à jour dans l'onglet Objectifs :")]
+        lines += [f"- {g['title']} ({g['target_date'].strftime('%d/%m')})" for g in overdue]
+    done = repo.list_activities(user_id, today - timedelta(days=7), 50)
+    if done:
+        lines += ["", i18n.tr("Activités enregistrées par la montre cette semaine : {x}.", x=len(done))]
+    lines += ["", i18n.tr("Le coach reste disponible dans l'application pour adapter la suite.")]
+    return i18n.tr("Votre plan est en pause"), "\n".join(lines)
+
+
 def send_push(repo: Repo, notifier: Notifier, user_id: int, title: str, body: str, prefs: dict[str, Any]) -> int:
     """Envoie sur chaque appareil abonné (natif) puis sur le sujet ntfy s'il est renseigné. Retourne le nombre d'envois réussis ; lève la dernière erreur si aucun."""
     ok, last = 0, None
@@ -279,6 +314,9 @@ def weekly_digest(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today:
     disciplines = [DISCIPLINES[s] for s in sports if s in DISCIPLINES]
     if not disciplines:
         return False
+    if plan_interrupted(repo, user_id, today):  # pas de conseils de cycle sur un plan arrêté : un mail court, sans IA, pour relancer
+        subject, text = paused_digest(repo, user_id, today)
+        return _deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
     from app.nutrition.api import week_summary
 
     references, payload = service.split_context({**service.build_context(repo, user_id, today), "disciplines": disciplines, "nutrition": week_summary(repo, user_id, today)})

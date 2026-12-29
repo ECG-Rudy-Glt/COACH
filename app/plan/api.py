@@ -302,7 +302,7 @@ def build_router(get_repo: Any, require_user: Any) -> APIRouter:
         facts = estimated_facts(repo, user_id, facts, goals, today)
         prof = build_profile(facts, goals, today)
         return {"today": today.isoformat(), "sessions": [serialize(r) for r in rows], "bounds": bounds_of(repo, user_id, today), "outlook": outlook(prof, today), "advice": advice(prof),
-                "cycle": describe(rows, today), "trajectory": trajectory.describe(prof.target, facts, goals, today), "replan": last_replan(repo, user_id, start),
+                "cycle": describe(rows, today, has_event=prof.event is not None), "trajectory": trajectory.describe(prof.target, facts, goals, today), "replan": last_replan(repo, user_id, start),
                 "missed": missed_sessions(rows, today), "changelog": change_log(repo, user_id), "absences": active_absences(repo, user_id, today), "readiness": readiness_view(repo, user_id, today)}
 
     def readiness_view(repo: Repo, user_id: int, today: date) -> dict[str, Any]:

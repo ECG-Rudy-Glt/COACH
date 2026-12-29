@@ -589,3 +589,19 @@ def test_g18_missed_sessions_are_asked_about_never_made_up():
     rows = [row(1, date(2026, 11, 2), "planned"), row(2, date(2026, 11, 3), "done"), row(3, date(2026, 11, 3), "skipped"), row(4, today, "planned"), row(5, date(2026, 10, 20), "planned"),
             row(6, date(2026, 11, 3), "planned", {"garmin_id": "9"})]
     assert [m["id"] for m in missed_sessions(rows, today)] == [1]  # ni faite, ni passée, ni aujourd'hui, ni trop ancienne, ni reliée à une activité
+
+
+def test_describe_drops_a_past_or_abandoned_event_and_flags_a_stopped_plan():
+    """Cas réel : plan arrêté le 21/11, trail du 6/12 abandonné ; le 13/12 le coach parlait encore du « trail du 6 déc »."""
+    from app.plan.cycles import cycle_for, describe
+    anchor, last_week = date(2026, 10, 5), date(2026, 11, 16)
+    wte = (date(2026, 11, 30) - last_week).days // 7  # 2 semaines avant la semaine du trail
+    rows = [{"day": date(2026, 11, 21), "details": {"cycle": cycle_for(last_week, anchor, 3, wte).as_dict()}}]
+    during = describe(rows, date(2026, 11, 18))
+    assert during["current"]["weeks_to_event"] == 2 and not during["plan_expire"]
+    after = describe(rows, date(2026, 12, 13))
+    assert after["current"]["weeks_to_event"] is None and after["current"]["macro"] != "race"  # la date est passée
+    assert after["plan_expire"] and after["plan_jusqu_au"] == "2026-11-21"
+    dropped = describe(rows, date(2026, 11, 18), has_event=False)
+    assert dropped["current"]["weeks_to_event"] is None  # l'objectif a été abandonné entre-temps
+    assert describe(rows, date(2027, 3, 1)) is None  # pause de plus de 8 semaines : plus de cycle en cours

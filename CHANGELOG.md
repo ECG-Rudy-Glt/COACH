@@ -8,6 +8,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - `certifi` raised to 2026.10.18 (2026.7.22, pulled in transitively, was flagged CRITICAL).
 
 ### Fixed
+- Coach follow-up on a stopped plan: the cycle position no longer counts down to an event whose date has passed or that was abandoned, review summaries older than 21 days and goals whose deadline has passed are no longer sent to the AI as current, and the context says when no session has been planned for more than a week. The Sunday mail and the check-in push then ask to restart the plan (no AI call) instead of giving cycle advice; previously a mail sent on 13 December talked about a trail race on 6 December as upcoming.
 - Weekly muscle view: Sunday sessions were left out (the week was queried with an exclusive end on Sunday), so sets and session counts were short every week and a test failed on Sundays.
 - Gemini catalog: default models moved off `gemini-2.5-flash`/`gemini-2.5-pro` (shutdown announced for 1 December 2026) to `gemini-3.8-flash` (main) and `gemini-3.5-flash-lite` (fast); model list and desktop guides updated, `gemini-2.0-flash` (already shut down) removed.
 

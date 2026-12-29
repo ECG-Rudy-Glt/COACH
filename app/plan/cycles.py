@@ -105,11 +105,14 @@ def continue_anchor(existing: list[dict[str, Any]], block_len: int, monday0: dat
     return _monday(min(r["day"] for r in rows))
 
 
-def describe(sessions: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+def describe(sessions: list[dict[str, Any]], today: date, has_event: bool | None = None) -> dict[str, Any] | None:
     """Position actuelle et projection des 8 prochaines semaines (pour l'écran et le coach IA).
 
     Le plan n'est généré qu'une semaine à la fois : le cycle futur est donc projeté depuis l'ancre enregistrée dans les séances,
     pas lu dans des semaines qui n'existent pas encore.
+    Un compte à rebours enregistré ne survit ni à sa date (l'événement est passé) ni à l'objectif lui-même (`has_event=False` :
+    plus aucun événement actif à venir). Après une pause de plus de MAX_GAP_WEEKS semaines, il n'y a plus de cycle en cours.
+    `plan_expire` signale un plan qui n'a plus de séance depuis plus d'une semaine : la position est alors théorique.
     """
     by_week: dict[date, dict[str, Any]] = {}
     for s in sessions:
@@ -120,19 +123,35 @@ def describe(sessions: list[dict[str, Any]], today: date) -> dict[str, Any] | No
         return None
     this = _monday(today)
     ref_monday = max((m for m in by_week if m <= this), default=min(by_week))
+    if (this - ref_monday).days > MAX_GAP_WEEKS * 7:
+        return None  # même règle que continue_anchor : la prochaine génération ouvrira un nouveau cycle
     ref = by_week[ref_monday]
     anchor, length = date.fromisoformat(ref["anchor"]), ref["block_len"]
     wte, wtt = ref.get("weeks_to_event"), ref.get("weeks_to_target")
+    if has_event is False:
+        wte = None
     tgt = date.fromisoformat(ref["target"]) if ref.get("target") else None
+
+    def left(n: int | None, monday: date) -> int | None:
+        if n is None:
+            return None
+        w = n - (monday - ref_monday).days // 7
+        return w if w >= 0 else None  # la semaine de l'objectif est passée : plus de compte à rebours
 
     def at(i: int) -> dict[str, Any]:
         monday = this + timedelta(weeks=i)
-        w = None if wte is None else max(0, wte - (monday - ref_monday).days // 7)
-        wt = None if wtt is None else max(0, wtt - (monday - ref_monday).days // 7)
-        return cycle_for(monday, anchor, length, w, wt, tgt).as_dict()
+        wt = left(wtt, monday)
+        return cycle_for(monday, anchor, length, left(wte, monday), wt, tgt if wt is not None else None).as_dict()
 
     weeks = [at(i) for i in range(8)]
     upcoming = [{"semaine": (this + timedelta(weeks=i)).isoformat(), "bloc": c["block_no"], "position": f'{c["week_in_block"]}/{c["block_len"]}',
                  "allegee": c["deload"], "phase": c["macro_label"]} for i, c in enumerate(weeks)]
     nxt = next((u["semaine"] for u in upcoming[1:] if u["allegee"]), None)
-    return {"current": weeks[0], "upcoming": upcoming, "next_deload": nxt}
+    last = max(s["day"] for s in sessions)
+    out: dict[str, Any] = {"current": weeks[0], "upcoming": upcoming, "next_deload": nxt, "plan_jusqu_au": last.isoformat(), "plan_expire": stale(last, today)}
+    return out
+
+
+def stale(last_planned: date | None, today: date) -> bool:
+    """Plus aucune séance (prévue ou faite) depuis plus d'une semaine : le suivi est interrompu."""
+    return last_planned is None or last_planned < today - timedelta(days=7)

@@ -16,7 +16,7 @@ from app.coach import prompts
 from app.coach.history import past_digest
 from app.coach.llm import CachedSystem, LLMError, default_model, price_result
 from app.plan import trajectory
-from app.plan.cycles import describe
+from app.plan.cycles import describe, stale
 from app.plan.engine import DAYS
 from app.plan.level import with_estimates
 from app.plan.strength import lift_trends
@@ -148,6 +148,9 @@ def set_evidence(digest: dict[str, str], all_ids: set[str], by_rule: dict[str, l
     _BY_RULE.update(by_rule or {})
 
 
+REVIEW_MAX_AGE_DAYS = 21  # un bilan plus ancien parle d'une autre situation (« à 2 semaines du trail ») : il n'est plus transmis
+
+
 def build_context(repo: Repo, user_id: int, today: date, evidence_digest: dict[str, str] | None = None) -> dict[str, Any]:
     """Contexte envoyé au LLM : aucun nom, aucun email, aucun identifiant de compte."""
     facts = {k: v for k, v in current_facts(repo.list_facts(user_id)).items() if v is not None}
@@ -158,8 +161,12 @@ def build_context(repo: Repo, user_id: int, today: date, evidence_digest: dict[s
         profile["age"] = today.year - int(facts["body.birth_year"])
     perf = {k.removeprefix("bench."): v for k, v in facts.items() if k.startswith("bench.")}
     precisions = [v for k, v in sorted(facts.items()) if k.startswith("coach.clarification.") and isinstance(v, dict)]  # réponses aux précisions demandées à l'accueil
-    goals = [{"title": g["title"], "kind": g["kind"], "date": g["target_date"].isoformat() if g.get("target_date") else None,
-              "priority": g["priority"], "details": g.get("details") or {}} for g in repo.list_goals(user_id, "active")]
+    goals, overdue = [], []
+    for g in repo.list_goals(user_id, "active"):
+        item = {"title": g["title"], "kind": g["kind"], "date": g["target_date"].isoformat() if g.get("target_date") else None,
+                "priority": g["priority"], "details": g.get("details") or {}}
+        (overdue if g.get("target_date") and g["target_date"] < today else goals).append(item)  # une échéance passée n'est plus « à venir »
+    has_event = any(g["kind"] == "event" and g["date"] for g in goals)
     past = repo.list_sessions(user_id, today - timedelta(days=21), today)
     future = repo.list_sessions(user_id, today, today + timedelta(days=15))
     acts = repo.list_activities(user_id, today - timedelta(days=28), 20)
@@ -168,17 +175,20 @@ def build_context(repo: Repo, user_id: int, today: date, evidence_digest: dict[s
     rpes = [r for r in rpes if isinstance(r, int | float)]
     flags = [c for s in window if s["status"] == "done" and s["day"] >= today - timedelta(days=21) for c in (s["logged"] or {}).get("changes", [])
              if c in ("douleur", "trop dur", "plus léger", "séries en moins")]
-    memory = [{"date": m["created_at"].date().isoformat(), "resume": m["body"][:500], "questions": (m["data"] or {}).get("questions", [])}
-              for m in repo.list_memory(user_id, "weekly_review", 3)]
+    memory = [{"date": m["created_at"].date().isoformat(), "il_y_a_jours": (today - m["created_at"].date()).days, "resume": m["body"][:500],
+               "questions": (m["data"] or {}).get("questions", [])}
+              for m in repo.list_memory(user_id, "weekly_review", 3) if m["created_at"].date() >= today - timedelta(days=REVIEW_MAX_AGE_DAYS)]
+    last_planned = max((s["day"] for s in window if s["day"] <= today + timedelta(days=7)), default=None)
     ctx = {
         "aujourdhui": today.isoformat(), "jour": DAYS[today.weekday()], "profil": profile, "performances": perf, "precisions_declarees": precisions, "objectifs": goals,
+        "objectifs_echus": overdue,
         "seances_passees": [{"id": s["id"], "jour": s["day"].isoformat(), "type": s["kind"], "prevu_min": s["duration_min"],
                              "statut": s["status"], "fait": {k: (s["logged"] or {}).get(k) for k in DONE_KEYS}}
                             for s in past],
         "seances_a_venir": [{"id": s["id"], "jour": s["day"].isoformat(), "jour_semaine": DAYS[s["day"].weekday()], "type": s["kind"],
                              "titre": s["title"], "duree_min": s["duration_min"], "statut": s["status"],
                              "adaptation_declaree": (s["logged"] or {}).get("adaptation")} for s in future],
-        "cycle": describe(window, today),
+        "cycle": describe(window, today, has_event=has_event),
         "trajectoire": trajectory.describe(trajectory.pick_target(goals_all, today), facts, goals_all, today),
         "niveau_estime_force": {k.removeprefix("estimate.bench."): v for k, v in facts.items() if k.startswith("estimate.bench.")} or None,
         "tendance_force": lift_trends(window),
@@ -194,6 +204,12 @@ def build_context(repo: Repo, user_id: int, today: date, evidence_digest: dict[s
     }
     from app.weather.service import coach_summary  # import local : la météo lit le plan, pas l'inverse
 
+    if last_planned is not None and stale(last_planned, today):
+        ctx["suivi_interrompu"] = {
+            "derniere_seance_planifiee": last_planned.isoformat() if last_planned else None,
+            "consigne": "Aucune séance planifiée ni faite depuis plus d'une semaine : le plan est à regénérer. Ne présente pas la semaine comme "
+                        "planifiée, ne décris pas cette absence comme du repos voulu, et invite à relancer le plan dans l'application.",
+        }
     meteo = coach_summary(repo, user_id, today)  # seulement si l'utilisateur l'a activée (règles W1 à W8)
     if meteo is not None:
         ctx["meteo_semaine"] = meteo
