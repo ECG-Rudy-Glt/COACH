@@ -9,6 +9,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 - Strength sessions under a time limit were stripped down to three main lifts (no direct arm, shoulder or calf work): the estimate counted 35 fixed minutes. Duration is now computed set by set, exercises for different muscles are paired before any set is removed, and an exercise is dropped only as a last resort (M22, G12).
+- SQLite: several processes starting together on a new database could fail with "database is locked" while switching to WAL mode; the switch is now retried.
 - Training days start at a 30-minute session instead of 45 (N3): with durations now computed set by set, a whole return week was treated as rest days.
 - Weight-loss targets ignored the goal date and used the maximum pace, sometimes down to the safety floor: the deficit now follows the date, is capped (N13), and stops once the target weight is reached.
 - Plans generated one week at a time never progressed: every generation was treated as a fresh start, so running volume stayed flat (or was halved each week after a declared break), the taper was not applied and the quality session was never scheduled. The next week now extends the best week actually run (G27).

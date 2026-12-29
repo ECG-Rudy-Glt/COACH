@@ -13,6 +13,7 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -137,7 +138,16 @@ class SqliteRepo:
 
     def _wal(self) -> None:
         c = self._connection()
-        if c.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower() != "wal":
+        end = time.monotonic() + BUSY_TIMEOUT_MS / 1000
+        while True:  # base neuve ouverte par plusieurs processus : ce changement de mode échoue aussitôt sur un verrou, sans attendre `busy_timeout`
+            try:
+                mode = c.execute("PRAGMA journal_mode=WAL").fetchone()[0].lower()
+                break
+            except sqlite3.OperationalError as e:
+                if "locked" not in str(e) or time.monotonic() > end:
+                    raise
+                time.sleep(0.02)
+        if mode != "wal":
             log.warning("mode WAL indisponible pour %s (système de fichiers réseau ?) : performances et concurrence réduites", self.path)
 
     def _connection(self) -> sqlite3.Connection:
