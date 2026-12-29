@@ -1,4 +1,4 @@
-# Application de bureau COACH (Windows et Linux)
+# Application de bureau COACH (Windows, Linux et macOS)
 
 Un seul installateur, rien d'autre à installer. L'application de bureau embarque le serveur COACH et une base locale, s'ouvre dans sa propre fenêtre et garde tout sur votre ordinateur. English: [desktop.md](desktop.md).
 
@@ -71,7 +71,11 @@ La clé IA est rangée dans le trousseau de votre bureau (GNOME Keyring ou KWall
 
 ## 4. Premier lancement, pas à pas
 
-1. **Écran d'assistant.** COACH demande quel assistant IA utiliser. Dans le doute, choisissez **Aucun** : vous pourrez changer à tout moment dans **COACH > Réglages**. Cliquez sur **Démarrer COACH**.
+1. **Parcours de réglage, 4 étapes.** Tout est facultatif et modifiable ensuite dans **COACH > Réglages**.
+   - *Bienvenue* : ce que fait COACH, choix de la langue.
+   - *Assistant IA* : choisissez un fournisseur ou **Sans IA**. COACH affiche la marche à suivre, ouvre la page des clés, puis **vérifie la clé** auprès du fournisseur (requête gratuite). Une clé refusée est signalée tout de suite.
+   - *Rappels par e-mail* : Gmail, iCloud et OVHcloud sont préréglés (adresse et mot de passe d'application suffisent) ; toute autre messagerie passe par son serveur SMTP. Sinon, laissez « Pas d'e-mail ».
+   - *Récapitulatif* : cliquez sur **Démarrer COACH**.
 2. **Attente.** Le premier démarrage prend quelques secondes (le serveur se lance et crée sa base).
 3. **Créez votre compte.** Le premier compte est le propriétaire ; c'est local, rien n'est envoyé. Choisissez un mot de passe d'au moins 10 caractères et conservez-le : il n'y a pas de serveur d'e-mail pour envoyer un lien de réinitialisation. L'inscription se ferme ensuite (personne d'autre ne peut créer de compte via l'application).
 4. **Répondez aux questions essentielles** (voir [Ce qu'il reste à remplir](#ce-quil-reste-à-remplir)).
@@ -201,7 +205,7 @@ Rien n'est obligatoire hormis votre compte et l'avis de santé. Dans l'ordre :
 6. **Nutrition et poids** : saisissez votre poids régulièrement et, si vous le souhaitez, vos repas (code-barres et texte ; l'estimation sur photo demande une IA capable de lire les images). Les objectifs et le suivi de la tendance de poids sont calculés par des règles.
 7. **Montre Garmin (facultatif)** : Profil, puis Garmin. Saisissez une fois vos identifiants Garmin Connect : seuls des jetons chiffrés sont conservés (la clé de chiffrement est dans votre trousseau). Pour une autre marque, importez des fichiers FIT/TCX/GPX ([docs/activity-import.md](activity-import.md)). La bibliothèque Garmin n'est pas officielle, à vos risques.
 8. **Langue et thème** : dans le Profil (langue de l'application, du coach et des e-mails ; thèmes clair, sombre et éco).
-9. **Rappels (facultatif)** : dans **COACH > Réglages > Rappels par ntfy ou e-mail**, indiquez l'adresse d'un serveur [ntfy](https://ntfy.sh) et son jeton d'accès (COACH n'envoie sur ntfy qu'avec un jeton), et/ou un serveur SMTP (hôte, port, utilisateur, mot de passe, expéditeur). Mots de passe et jetons vont dans le trousseau du système. Cochez *Envoyer automatiquement* et choisissez une heure pour le point quotidien et le résumé hebdomadaire. Ensuite chaque personne choisit son sujet ntfy ou active l'e-mail dans *Profil > Notifications* et peut envoyer un test. Les notifications push du navigateur et les fenêtres de notification du bureau ne sont pas proposées (voir [Limites connues](#limites-connues)).
+9. **Rappels (facultatif)** : dans **COACH > Réglages > Rappels par e-mail** (ntfy dans « Avancé »), indiquez l'adresse d'un serveur [ntfy](https://ntfy.sh) et son jeton d'accès (COACH n'envoie sur ntfy qu'avec un jeton), et/ou un serveur SMTP (hôte, port, utilisateur, mot de passe, expéditeur). Mots de passe et jetons vont dans le trousseau du système. Cochez *Envoyer automatiquement* et choisissez une heure pour le point quotidien et le résumé hebdomadaire. Ensuite chaque personne choisit son sujet ntfy ou active l'e-mail dans *Profil > Notifications* et peut envoyer un test. Les notifications push du navigateur et les fenêtres de notification du bureau ne sont pas proposées (voir [Limites connues](#limites-connues)).
 
 <img src="img/plan-light.png" width="240" alt="Plan de la semaine">
 

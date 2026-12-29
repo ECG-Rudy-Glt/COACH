@@ -71,7 +71,11 @@ The AI key is kept in your desktop's keyring (GNOME Keyring or KWallet, present 
 
 ## 4. First launch, step by step
 
-1. **Wizard screen.** COACH asks which AI assistant to use. If you are unsure, choose **None** now: you can change it any time in **COACH > Settings**. Click **Start COACH**.
+1. **Guided setup, 4 steps.** Everything is optional and can be changed later in **COACH > Settings**.
+   - *Welcome*: what COACH does, language choice.
+   - *AI assistant*: pick a provider or **No AI**. COACH shows the steps, opens the keys page, then **checks the key** with the provider (a free request). A refused key is reported right away.
+   - *E-mail reminders*: Gmail, iCloud and OVHcloud are preset (address and app password are enough); any other service works through its SMTP server. Otherwise keep “No e-mail”.
+   - *Summary*: click **Start COACH**.
 2. **Waiting.** The first start takes a few seconds (the server starts and creates its database).
 3. **Create your account.** The first account is the owner; this is local, nothing is sent anywhere. Pick a password of at least 10 characters and keep it: there is no e-mail server to send a reset link. Registration then closes (nobody else can create an account on your computer through the app).
 4. **Answer the essential questions** (see [What is left to fill in](#what-is-left-to-fill-in)).
@@ -201,7 +205,7 @@ Nothing is mandatory except your account and the health notice. In order:
 6. **Nutrition and weight**: enter your weight regularly and, if you want, log meals (barcode and text; photo estimate needs an AI with vision). Targets and weight-trend feedback are computed by rules.
 7. **Garmin watch (optional)**: Profile, then Garmin. Enter your Garmin Connect credentials once: only encrypted tokens are kept (the encryption key lives in your keyring). For another brand, import FIT/TCX/GPX files ([docs/activity-import.md](activity-import.md)). The Garmin library is unofficial, use is at your own risk.
 8. **Language and theme**: in the Profile (language of the app, of the coach and of the e-mails; light, dark and eco themes).
-9. **Reminders (optional)**: in **COACH > Settings > Reminders by ntfy or e-mail** you can give the address of an [ntfy](https://ntfy.sh) server and its access token (COACH only sends to ntfy with a token), and/or an SMTP server (host, port, user, password, sender). Passwords and tokens go to the system keyring. Tick *Send automatically* and pick an hour for the daily check-in and weekly digest. Then each person chooses their ntfy topic or turns e-mail on in *Profile > Notifications* and can send a test. Browser push notifications and desktop pop-ups are not offered (see [Known limits](#known-limits)).
+9. **Reminders (optional)**: in **COACH > Settings > E-mail reminders** (ntfy under “Advanced”) you can give the address of an [ntfy](https://ntfy.sh) server and its access token (COACH only sends to ntfy with a token), and/or an SMTP server (host, port, user, password, sender). Passwords and tokens go to the system keyring. Tick *Send automatically* and pick an hour for the daily check-in and weekly digest. Then each person chooses their ntfy topic or turns e-mail on in *Profile > Notifications* and can send a test. Browser push notifications and desktop pop-ups are not offered (see [Known limits](#known-limits)).
 
 <img src="img/plan-light.png" width="240" alt="Weekly plan">
 

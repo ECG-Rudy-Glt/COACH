@@ -22,6 +22,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Return weeks after a layoff are less cautious (G22): 90 % then 95 % of suggested loads, three reps in reserve in week 1, normal volume in week 2.
 
 ### Added
+- Desktop app: guided setup in 4 steps (welcome, AI assistant, e-mail reminders, summary) with instructions for each provider, a free check of the API key before starting, and preset mail servers for Gmail, iCloud and OVHcloud.
 - Weekly nutrition plan (*Nutrition → Weekly plan*): targets for training and rest days, four meals a day in grams, shopping list and sourced guidelines (N13 to N16). Diets and allergies are respected; no menu for protected profiles or an unrecognised allergy. Food values: USDA FoodData Central (public domain).
 - Weekly goals in the Sunday e-mail (phase, essential and bonus sessions, working sets, running minutes, energy and protein targets, dated session list), computed by the engine and sent even when the AI is unavailable. If Sunday's e-mail fails, it is sent again on Monday.
 - Optional evening-before reminder: a push at the time you choose with the type, title, time and duration of the next day's sessions.

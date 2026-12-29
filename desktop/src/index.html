@@ -27,85 +27,129 @@
     </section>
 
     <section id="view-form" hidden>
-      <h1 id="form-title" data-i18n="welcome">Bienvenue dans COACH</h1>
-      <p class="lead" id="form-lead" data-i18n="welcome_lead">Tout tourne sur cet ordinateur. L'assistant IA est facultatif : COACH construit votre plan et vos objectifs nutritionnels sans lui.</p>
+      <ol class="steps" id="steps" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+      <p class="count" id="count"></p>
+      <h1 id="form-title" tabindex="-1"></h1>
+      <p class="lead" id="form-lead"></p>
 
       <form id="form" novalidate autocomplete="off">
-        <label for="provider" data-i18n="provider">Assistant IA</label>
-        <select id="provider" name="provider">
-          <option value="none" data-i18n="p_none">Aucun : désactiver l'IA</option>
-          <option value="anthropic">Anthropic (Claude)</option>
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Google Gemini</option>
-          <option value="mistral">Mistral AI</option>
-          <option value="openrouter">OpenRouter</option>
-          <option value="ollama" data-i18n="p_ollama">Ollama (local, sans clé)</option>
-        </select>
-
-        <div id="ai-fields" hidden>
-          <div id="key-block">
-            <label for="api-key" data-i18n="key">Clé d'API</label>
-            <input id="api-key" name="api-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="key-help">
-            <p class="hint" id="key-help" data-i18n="key_help">Rangée dans le trousseau de votre système, jamais dans un fichier. Elle ne s'affiche plus ensuite.</p>
-            <p class="hint ok" id="key-stored" hidden data-i18n="key_stored">Une clé est déjà enregistrée. Laissez vide pour la garder, ou saisissez-en une nouvelle.</p>
-            <p class="links">
-              <button type="button" class="link" id="get-key" data-i18n="get_key">Créer une clé chez ce fournisseur</button>
-              <button type="button" class="link" id="clear-key" hidden data-i18n="clear_key">Supprimer la clé enregistrée</button>
-            </p>
-          </div>
-
-          <div id="url-block" hidden>
-            <label for="base-url" data-i18n="url">Adresse du serveur Ollama</label>
-            <input id="base-url" name="base-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1">
-            <p class="hint" data-i18n="url_help">Laissez la valeur par défaut si Ollama tourne sur cet ordinateur. Installez Ollama puis téléchargez un modèle, comme indiqué dans le guide.</p>
-          </div>
-
-          <label for="model" data-i18n="model">Modèle (facultatif)</label>
-          <input id="model" name="model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <p class="hint" data-i18n="model_help">Vide = modèle conseillé par COACH pour ce fournisseur.</p>
-
-          <label for="budget" data-i18n="budget">Budget mensuel d'IA (€)</label>
-          <input id="budget" name="budget" type="number" min="0" max="10000" step="0.5" value="5" inputmode="decimal">
-          <p class="hint" data-i18n="budget_help">COACH arrête d'appeler l'IA quand ce budget est atteint dans le mois. Fixez aussi un plafond chez le fournisseur (voir le guide).</p>
+        <div data-step="1">
+          <ul class="points">
+            <li data-i18n="w1"></li>
+            <li data-i18n="w2"></li>
+            <li data-i18n="w3"></li>
+          </ul>
         </div>
 
+        <div data-step="2">
+          <div class="choices" id="providers" role="radiogroup" aria-labelledby="form-title">
+            <label class="choice"><input type="radio" name="provider" value="none" checked><span><strong data-i18n="p_none">Sans IA</strong><small data-i18n="d_none"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="gemini"><span><strong>Google Gemini</strong><small data-i18n="d_gemini"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="anthropic"><span><strong>Anthropic (Claude)</strong><small data-i18n="d_anthropic"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="mistral"><span><strong>Mistral AI</strong><small data-i18n="d_mistral"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="openai"><span><strong>OpenAI</strong><small data-i18n="d_openai"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="openrouter"><span><strong>OpenRouter</strong><small data-i18n="d_openrouter"></small></span></label>
+            <label class="choice"><input type="radio" name="provider" value="ollama"><span><strong>Ollama</strong><small data-i18n="d_ollama"></small></span></label>
+          </div>
 
-        <details id="notify-block">
-          <summary data-i18n="notify">Rappels par ntfy ou e-mail (facultatif)</summary>
-          <p class="hint" data-i18n="notify_help">Le serveur de COACH peut envoyer des rappels et un résumé hebdomadaire. Laissez vide pour ne rien activer. Les mots de passe et jetons vont dans le trousseau du système.</p>
-          <label for="ntfy-url" data-i18n="ntfy_url">Adresse du serveur ntfy</label>
-          <input id="ntfy-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ntfy.example.org">
-          <label for="ntfy-public-url" data-i18n="ntfy_public">Adresse ntfy saisie dans l'application du téléphone (si différente)</label>
-          <input id="ntfy-public-url" type="text" inputmode="url" autocomplete="off" spellcheck="false">
-          <label for="ntfy-token" data-i18n="ntfy_token">Jeton d'accès ntfy (nécessaire : COACH n'envoie sur ntfy qu'avec un jeton)</label>
-          <input id="ntfy-token" type="password" autocomplete="off" spellcheck="false">
-          <p class="hint ok" id="ntfy-stored" hidden data-i18n="secret_stored">Déjà enregistré. Laissez vide pour le garder.</p>
-          <label for="smtp-host" data-i18n="smtp_host">Serveur SMTP (nom seul)</label>
-          <input id="smtp-host" type="text" autocomplete="off" spellcheck="false" placeholder="smtp.example.org">
-          <label for="smtp-port" data-i18n="smtp_port">Port SMTP</label>
-          <input id="smtp-port" type="text" inputmode="numeric" autocomplete="off" placeholder="587">
-          <label for="smtp-user" data-i18n="smtp_user">Utilisateur SMTP</label>
-          <input id="smtp-user" type="text" autocomplete="off" spellcheck="false">
-          <label for="smtp-password" data-i18n="smtp_password">Mot de passe SMTP</label>
-          <input id="smtp-password" type="password" autocomplete="off" spellcheck="false">
-          <p class="hint ok" id="smtp-stored" hidden data-i18n="secret_stored">Déjà enregistré. Laissez vide pour le garder.</p>
-          <label for="smtp-from" data-i18n="smtp_from">Adresse d'expédition (vide = l'utilisateur SMTP)</label>
-          <input id="smtp-from" type="text" autocomplete="off" spellcheck="false">
-          <label class="check"><input id="notify-auto" type="checkbox"> <span data-i18n="notify_auto">Envoyer automatiquement les rappels et le résumé hebdomadaire</span></label>
-          <label for="notify-hour" data-i18n="notify_hour">Heure d'envoi (0 à 23, heure de cet ordinateur)</label>
-          <input id="notify-hour" type="number" min="0" max="23" step="1" placeholder="18">
-          <p class="links"><button type="button" class="link" id="clear-secrets" data-i18n="clear_secrets">Supprimer le jeton ntfy et le mot de passe SMTP enregistrés</button></p>
-          <p class="hint" data-i18n="notify_after">Ensuite, chaque personne choisit son sujet ntfy ou active l'e-mail dans Profil, Notifications. Les notifications push du navigateur ne sont pas disponibles dans l'application de bureau.</p>
-        </details>
+          <div id="ai-fields" hidden>
+            <div class="guide">
+              <p class="guide-title" id="guide-title"></p>
+              <ol id="guide"></ol>
+              <button type="button" class="link" id="get-key"></button>
+            </div>
+            <div id="key-block">
+              <label for="api-key" data-i18n="key"></label>
+              <input id="api-key" name="api-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="key-help">
+              <p class="hint" id="key-help" data-i18n="key_help"></p>
+              <p class="hint ok" id="key-stored" hidden data-i18n="key_stored"></p>
+              <p class="links"><button type="button" class="link" id="clear-key" hidden data-i18n="clear_key"></button></p>
+            </div>
+            <div id="url-block" hidden>
+              <label for="base-url" data-i18n="url"></label>
+              <input id="base-url" name="base-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1">
+              <p class="hint" data-i18n="url_help"></p>
+            </div>
+            <button type="button" class="outline" id="check-key" data-i18n="check"></button>
+            <p class="msg" id="check-msg" role="status"></p>
+            <details>
+              <summary data-i18n="advanced"></summary>
+              <label for="model" data-i18n="model"></label>
+              <input id="model" name="model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <p class="hint" data-i18n="model_help"></p>
+              <label for="budget" data-i18n="budget"></label>
+              <input id="budget" name="budget" type="number" min="0" max="10000" step="0.5" value="5" inputmode="decimal">
+              <p class="hint" data-i18n="budget_help"></p>
+            </details>
+          </div>
+        </div>
 
-        <p id="msg" class="msg" role="status"></p>
+        <div data-step="3" id="notify-block">
+          <h2 class="only-settings" data-i18n="t3"></h2>
+          <label for="mail-preset" data-i18n="mail_preset"></label>
+          <select id="mail-preset">
+            <option value="" data-i18n="m_none"></option>
+            <option value="gmail">Gmail</option>
+            <option value="icloud">iCloud</option>
+            <option value="ovh">OVHcloud</option>
+            <option value="other" data-i18n="m_other"></option>
+          </select>
+          <div id="mail-fields" hidden>
+            <p class="hint" id="mail-help"></p>
+            <p class="links"><button type="button" class="link" id="mail-link" hidden data-i18n="mail_link"></button></p>
+            <div id="smtp-server">
+              <label for="smtp-host" data-i18n="smtp_host"></label>
+              <input id="smtp-host" type="text" autocomplete="off" spellcheck="false" placeholder="smtp.example.org">
+              <label for="smtp-port" data-i18n="smtp_port"></label>
+              <input id="smtp-port" type="text" inputmode="numeric" autocomplete="off" placeholder="587">
+            </div>
+            <label for="smtp-user" data-i18n="smtp_user"></label>
+            <input id="smtp-user" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <label for="smtp-password" data-i18n="smtp_password"></label>
+            <input id="smtp-password" type="password" autocomplete="off" spellcheck="false">
+            <p class="hint ok" id="smtp-stored" hidden data-i18n="secret_stored"></p>
+            <div id="smtp-sender">
+              <label for="smtp-from" data-i18n="smtp_from"></label>
+              <input id="smtp-from" type="text" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <details id="ntfy-block">
+            <summary data-i18n="ntfy"></summary>
+            <label for="ntfy-url" data-i18n="ntfy_url"></label>
+            <input id="ntfy-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ntfy.example.org">
+            <label for="ntfy-public-url" data-i18n="ntfy_public"></label>
+            <input id="ntfy-public-url" type="text" inputmode="url" autocomplete="off" spellcheck="false">
+            <label for="ntfy-token" data-i18n="ntfy_token"></label>
+            <input id="ntfy-token" type="password" autocomplete="off" spellcheck="false">
+            <p class="hint ok" id="ntfy-stored" hidden data-i18n="secret_stored"></p>
+          </details>
+          <div id="auto-fields" hidden>
+            <label class="check"><input id="notify-auto" type="checkbox"> <span data-i18n="notify_auto"></span></label>
+            <label for="notify-hour" data-i18n="notify_hour"></label>
+            <input id="notify-hour" type="number" min="0" max="23" step="1" placeholder="18">
+            <p class="hint" data-i18n="notify_after"></p>
+          </div>
+          <p class="links"><button type="button" class="link" id="clear-secrets" hidden data-i18n="clear_secrets"></button></p>
+        </div>
+
+        <div data-step="4">
+          <dl id="recap"></dl>
+          <p class="guide-title" data-i18n="next_title"></p>
+          <ol class="points">
+            <li data-i18n="n1"></li>
+            <li data-i18n="n2"></li>
+            <li data-i18n="n3"></li>
+          </ol>
+        </div>
+
+        <p id="msg" class="msg" role="alert"></p>
         <div class="row">
-          <button type="submit" id="go" data-i18n="start">Démarrer COACH</button>
-          <button type="button" id="cancel" class="secondary" hidden data-i18n="cancel">Annuler</button>
+          <button type="button" id="back" class="secondary" data-i18n="back"></button>
+          <button type="button" id="cancel" class="secondary" hidden data-i18n="cancel"></button>
+          <button type="submit" id="go"></button>
         </div>
       </form>
 
-      <p class="hint" id="data-hint"></p>
       <p class="lang"><button type="button" class="link" id="lang">English</button></p>
     </section>
   </main>

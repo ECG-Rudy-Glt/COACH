@@ -21,7 +21,7 @@ serde_json = "1"
 # Trousseau de l'OS : Credential Manager (Windows), Secret Service (Linux : GNOME Keyring, KWallet), Keychain (macOS).
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust", "vendored"] }
 getrandom = "0.2"
-# Recherche de la dernière Release (API publique GitHub) ; le téléchargement signé passe par tauri-plugin-updater. Aucune autre requête sortante côté coque.
+# Recherche de la dernière Release (API publique GitHub) ; le téléchargement signé passe par tauri-plugin-updater. Vérification de la clé IA chez le fournisseur, à la demande. Aucune autre requête sortante côté coque.
 ureq = { version = "2", features = ["json"] }
 
 [profile.release]

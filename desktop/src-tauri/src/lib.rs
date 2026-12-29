@@ -41,14 +41,16 @@ const PROVIDERS: &[(&str, bool)] = &[
     ("ollama", false),
     ("none", false),
 ];
-/// Seuls ces sites peuvent être ouverts depuis l'assistant (pages de création de clé et documentation).
+/// Seuls ces sites peuvent être ouverts depuis l'assistant (pages de création de clé ou de mot de passe d'application, documentation).
 const EXTERNAL_ALLOWED: &[&str] = &[
-    "https://console.anthropic.com/",
+    "https://platform.claude.com/",
     "https://platform.openai.com/",
     "https://aistudio.google.com/",
     "https://console.mistral.ai/",
     "https://openrouter.ai/",
     "https://ollama.com/",
+    "https://myaccount.google.com/apppasswords",
+    "https://account.apple.com/",
     "https://github.com/ECG-Rudy-Glt/COACH",
 ];
 
@@ -426,6 +428,80 @@ fn save_optional_secret(name: &str, value: &str, clear: bool) -> Result<(), Stri
     secret_entry(name)?.set_password(v).map_err(|_| "Le trousseau de l'ordinateur a refusé le secret.".to_string())
 }
 
+/// Adresse d'un serveur choisi par l'utilisateur (Ollama) : http(s), avec un hôte et sans identifiants. Vide = accepté.
+fn clean_base_url(s: &str) -> Result<String, String> {
+    let base_url = clean_text(s, 200)?;
+    if !base_url.is_empty() {
+        let u = Url::parse(&base_url).map_err(|_| "Adresse du serveur invalide.")?;
+        if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || !u.username().is_empty() || u.password().is_some() {
+            return Err("Adresse du serveur invalide (http ou https, sans identifiants).".into());
+        }
+    }
+    Ok(base_url)
+}
+
+fn clean_key(s: &str) -> Result<&str, String> {
+    let key = s.trim();
+    if key.chars().any(|c| c.is_control() || c.is_whitespace()) || key.len() > 400 {
+        return Err("La clé contient des caractères invalides (espace ou retour à la ligne collé par erreur ?).".into());
+    }
+    Ok(key)
+}
+
+/// Requête gratuite (aucun jeton consommé) qui exige une clé valide, par fournisseur.
+fn check_url(provider: &str) -> Option<&'static str> {
+    Some(match provider {
+        "anthropic" => "https://api.anthropic.com/v1/models",
+        "openai" => "https://api.openai.com/v1/models",
+        "gemini" => "https://generativelanguage.googleapis.com/v1beta/openai/models",
+        "mistral" => "https://api.mistral.ai/v1/models",
+        "openrouter" => "https://openrouter.ai/api/v1/key", // la liste des modèles y est publique : elle ne prouverait rien
+        _ => return None,
+    })
+}
+
+/// `refused` seulement quand le fournisseur dit que la clé est fausse (Gemini répond 400). Un 403 (clé à droits limités) ou un 429 (quota) n'en est pas la preuve.
+fn check_verdict(provider: &str, status: u16) -> &'static str {
+    match status {
+        200..=299 => "ok",
+        401 => "refused",
+        400 if provider == "gemini" => "refused",
+        _ => "unknown",
+    }
+}
+
+/// Vérifie la clé saisie (ou, à défaut, celle du trousseau) auprès du fournisseur : ok, refused, offline ou unknown. Ne l'enregistre pas et ne la renvoie jamais.
+#[tauri::command]
+async fn test_key(provider: String, api_key: String, base_url: String) -> Result<String, String> {
+    let typed = clean_key(&api_key)?.to_string();
+    let base = clean_base_url(&base_url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let url = if provider == "ollama" {
+            format!("{}/models", if base.is_empty() { DEFAULT_OLLAMA_URL } else { base.trim_end_matches('/') })
+        } else {
+            check_url(&provider).ok_or("Fournisseur inconnu.")?.to_string()
+        };
+        // Aucune redirection suivie : la clé ne part que vers l'adresse ci-dessus.
+        let mut req = ureq::AgentBuilder::new().timeout(Duration::from_secs(12)).redirects(0).build().get(&url);
+        if provider != "ollama" {
+            let key = if typed.is_empty() { stored_key(&provider).ok_or("Ce fournisseur demande une clé.")? } else { typed };
+            req = if provider == "anthropic" {
+                req.set("x-api-key", &key).set("anthropic-version", "2023-06-01")
+            } else {
+                req.set("Authorization", &format!("Bearer {key}"))
+            };
+        }
+        Ok(match req.call() {
+            Ok(r) => check_verdict(&provider, r.status()),
+            Err(ureq::Error::Status(code, _)) => check_verdict(&provider, code),
+            Err(_) => "offline",
+        }
+        .to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Valide et enregistre les réglages ; la clé va dans le trousseau. Ne démarre rien : l'interface appelle ensuite `start_app`.
 #[tauri::command]
 fn save_settings(app: AppHandle, input: SaveInput) -> Result<(), String> {
@@ -434,25 +510,16 @@ fn save_settings(app: AppHandle, input: SaveInput) -> Result<(), String> {
         return Err("Budget invalide.".into());
     }
     let model = clean_text(&input.model, 100)?;
-    let base_url = clean_text(&input.base_url, 200)?;
-    if !base_url.is_empty() {
-        let u = Url::parse(&base_url).map_err(|_| "Adresse du serveur invalide.")?;
-        if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || !u.username().is_empty() || u.password().is_some() {
-            return Err("Adresse du serveur invalide (http ou https, sans identifiants).".into());
-        }
-    }
+    let base_url = clean_base_url(&input.base_url)?;
     if input.clear_key {
         if let Ok(e) = key_entry(&input.provider) {
             let _ = e.delete_credential();
         }
     }
-    let key = input.api_key.trim();
+    let key = clean_key(&input.api_key)?;
     if input.provider == "none" || !needs_key {
         // Rien à stocker : on ne touche pas à une éventuelle clé déjà enregistrée.
     } else if !key.is_empty() {
-        if key.chars().any(|c| c.is_control() || c.is_whitespace()) || key.len() > 400 {
-            return Err("La clé contient des caractères invalides (espace ou retour à la ligne collé par erreur ?).".into());
-        }
         key_entry(&input.provider)?.set_password(key).map_err(|_| {
             "Le trousseau de l'ordinateur a refusé la clé. Sous Linux, un trousseau (GNOME Keyring, KWallet) doit être installé et déverrouillé.".to_string()
         })?;
@@ -465,7 +532,7 @@ fn save_settings(app: AppHandle, input: SaveInput) -> Result<(), String> {
     let settings = Settings {
         provider: input.provider,
         model,
-        base_url: if input.base_url.trim().is_empty() { String::new() } else { base_url },
+        base_url,
         budget: input.budget,
         notify,
     };
@@ -696,7 +763,7 @@ pub fn run() {
         // Seule fonction du plugin : la mise à jour lancée depuis le menu (aucune commande n'est exposée à une page web).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Shell::default())
-        .invoke_handler(tauri::generate_handler![get_state, has_key, save_settings, start_app, open_external])
+        .invoke_handler(tauri::generate_handler![get_state, has_key, test_key, save_settings, start_app, open_external])
         .setup(|app| {
             let settings = MenuItemBuilder::with_id("settings", "Réglages… / Settings…").accelerator("CmdOrCtrl+,").build(app)?;
             let open_data = MenuItemBuilder::with_id("open_data", "Ouvrir le dossier de données / Open data folder").build(app)?;
@@ -775,6 +842,28 @@ mod tests {
         assert!(!k.contains('+') && !k.contains('/'));
         assert_eq!(base64_url(b"Man"), "TWFu");
         assert_eq!(base64_url(b"Ma"), "TWE=");
+    }
+
+    #[test]
+    fn verdict_de_la_cle() {
+        assert_eq!(check_verdict("openai", 200), "ok");
+        assert_eq!(check_verdict("openai", 401), "refused");
+        assert_eq!(check_verdict("gemini", 400), "refused");
+        assert_eq!(check_verdict("openai", 400), "unknown");
+        assert_eq!(check_verdict("openai", 403), "unknown"); // clé valable mais à droits limités
+        assert_eq!(check_verdict("mistral", 429), "unknown");
+        for (p, needs_key) in PROVIDERS {
+            assert_eq!(check_url(p).is_some(), *needs_key, "{p}");
+        }
+    }
+
+    #[test]
+    fn cle_et_adresse_saisies() {
+        assert_eq!(clean_key("  sk-abc \n").unwrap(), "sk-abc");
+        assert!(clean_key("sk-abc def").is_err());
+        assert_eq!(clean_base_url("").unwrap(), "");
+        assert!(clean_base_url("http://127.0.0.1:11434/v1").is_ok());
+        assert!(clean_base_url("http://moi:secret@exemple.org").is_err() && clean_base_url("file:///etc/passwd").is_err());
     }
 
     #[test]
