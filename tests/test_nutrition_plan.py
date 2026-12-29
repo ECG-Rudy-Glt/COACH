@@ -39,7 +39,7 @@ def test_loss_rate_follows_the_goal_date_within_bounds():
 
 def test_days_match_the_targets_and_never_repeat_a_dish():
     p = plan()
-    assert [d["load"] for d in p["days"]] == ["training", "rest", "rest", "training", "rest", "rest", "rest"]
+    assert [d["load"] for d in p["days"]] == ["training", "training", "rest", "training", "rest", "rest", "rest"]
     for d in p["days"]:
         assert abs(d["totals"]["kcal"] - d["target"]["kcal"]) <= 0.03 * d["target"]["kcal"], d["day"]
         assert d["totals"]["protein_g"] >= 0.93 * d["target"]["protein_g"] and len(d["meals"]) == 4 and d["totals"]["fiber_g"] >= 25
@@ -117,3 +117,9 @@ def test_plan_route_is_private_and_opens_the_next_planned_week(client):
     assert any(s["url"].startswith("https://") for g in r["guidelines"] for s in g["sources"])
     assert c.get(f"/users/{uid}/nutrition/plan?week=2020-01-01").status_code == 422
     assert c.get(f"/users/{uid + 1}/nutrition/plan").status_code in (403, 404) and TestClient(app).get(f"/users/{uid}/nutrition/plan").status_code == 401
+
+
+def test_a_short_return_week_still_has_training_days():
+    """Les séances de reprise durent 30 à 45 min : elles restent des jours d'entraînement, pas une version de 20 min."""
+    loads = [menu.week_plan(eng.build_profile(FACTS, MON, None, SESSIONS, None), FACTS, [{**SESSIONS[0], "duration_min": n}], {}, MON)["days"][0]["load"] for n in (40, 31, 30, 20)]
+    assert loads == ["training", "training", "training", "rest"]

@@ -23,7 +23,6 @@ STEP_G = 5
 UNIT_G = {"egg": 50}  # aliments comptés à la pièce
 BIG_EATER_KG = 70  # au-delà, les portions maximales suivent le poids
 PROTEIN_WARN = 0.9
-TRAINING_MIN = 45  # durée à partir de laquelle un jour compte comme jour d'entraînement (N3)
 DIET_TAGS = {"végétarien": {"viande", "poisson"}, "végétalien": {"viande", "poisson", "œufs", "lait"}, "sans gluten": {"gluten"}, "sans lactose": {"lait"},
              "halal": set(), "casher": set()}
 ALLERGY_TAGS = {"arachides": {"arachides"}, "fruits à coque": {"fruits à coque"}, "œufs": {"œufs"}, "poisson": {"poisson"},
@@ -258,7 +257,7 @@ def week_plan(p: eng.NutritionProfile, facts: dict[str, Any], sessions: list[dic
         todays = [s for s in sessions if s["day"] == day and s["status"] != "skipped"]
         main = max(todays, key=lambda s: s["duration_min"], default=None)
         at = start_of(main, prefs) if main else None
-        load = "training" if any(s["duration_min"] >= TRAINING_MIN for s in todays) else "rest"
+        load = "training" if any(s["duration_min"] >= eng.TRAINING_MIN for s in todays) else "rest"
         picks = {slot: pool[(i + week_no) % len(pool)] for slot, pool in pools.items() if pool}
         if mains:
             j = (i + week_no * 3) % len(mains)

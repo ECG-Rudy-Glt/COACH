@@ -105,7 +105,7 @@ def _profile(repo: Repo, user_id: int, today: date, week: date | None = None) ->
 
 def _day_load(repo: Repo, user_id: int, day: date) -> str:
     s = repo.list_sessions(user_id, day, day + timedelta(days=1))
-    return "training" if any(x["duration_min"] >= 45 and x["status"] != "skipped" for x in s) else "rest"
+    return "training" if any(x["duration_min"] >= eng.TRAINING_MIN and x["status"] != "skipped" for x in s) else "rest"
 
 
 def day_energy(repo: Repo, user_id: int, d: date, today: date, tot: dict[str, Any], p: eng.NutritionProfile | None = None) -> dict[str, Any]:

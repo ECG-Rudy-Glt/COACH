@@ -10,6 +10,7 @@ PAL = {"sédentaire": 1.25, "mixte": 1.40, "physique": 1.60}  # activité quotid
 MET = {"run": 8.0, "bike": 7.0, "strength": 4.0, "swim": 6.0, "walk": 3.5, "other": 4.0, "hybrid": 6.0}  # hybride (CrossFit, Hyrox) : valeur moyenne entre aérobie (≈ 6) et metcons (≈ 8+)
 KIND_SPORT = {"run_easy": "run", "run_long": "run", "run_quality": "run", "strength_upper": "strength", "strength_lower": "strength",
               "strength_full": "strength", "strength_crossfit": "hybrid", "sport_bike": "bike", "sport_swim": "swim", "sport_walk": "walk", "sport_other": "other"}
+TRAINING_MIN = 30  # N3 : à partir de 30 min prévues, le jour compte comme jour d'entraînement (une version de 20 min, non)
 MAX_DEFICIT = 500  # N13 : au-delà, le gain de masse maigre en musculation disparaît en moyenne (STR-014)
 MIN_RATE = 0.0025  # N13 : en dessous, la perte se confond avec les variations d'eau
 MIN_KCAL = {"homme": 1500, "femme": 1200}
