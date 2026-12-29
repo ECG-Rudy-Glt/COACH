@@ -7,6 +7,7 @@ from app.plan.cycles import return_anchor
 from app.plan.engine import build_profile, plan_weeks
 from app.plan.level import recent_run_minutes, strength_ratio
 from app.plan.short import restore, shorten
+from app.plan.strength import estimate_minutes, fit, session_plan
 from app.stats.regularity import week_rows
 
 MON = date(2027, 1, 4)
@@ -43,7 +44,8 @@ def test_two_return_weeks_then_the_first_block_starts():
         ss = week(MON + timedelta(weeks=k), ANCHOR)
         st = [s for s in ss if s.kind.startswith("strength")]
         assert all(s.details["cycle"]["label"] == "Reprise en douceur" and "G22" in s.rules for s in st)
-        assert all(sl["rir"] == "4" and sl["light"] == 0.85 for s in st for sl in s.details["slots"])
+        lifts = [sl for s in st for sl in s.details["slots"] if sl["role"] != "core"]
+        assert {sl["light"] for sl in lifts} == {(0.9, 0.95)[k]} and {sl["rir"] for sl in lifts} == {("3", "2-3")[k]}, "deux paliers"
         assert not any(s.kind == "run_quality" for s in ss)
     third = week(ANCHOR, ANCHOR)
     assert third[0].details["cycle"]["label"].startswith("Bloc 1 · semaine 1/") and not any("light" in sl for sl in third[0].details["slots"])
@@ -89,12 +91,12 @@ def test_return_anchor_needs_a_real_layoff():
 
 
 def _done(day, minutes, n=5, **details):
-    return {"day": day, "kind": "strength_upper", "status": "done", "details": {"slots": [{}] * n, **details}, "logged": {"minutes": minutes}}
+    return {"day": day, "kind": "strength_upper", "status": "done", "details": {"slots": [{"role": "compound", "sets": "3"}] * n, **details}, "logged": {"minutes": minutes}}
 
 
 def test_strength_ratio_is_a_bounded_median_of_real_sessions():
     assert strength_ratio([_done(MON, 50), _done(MON, 50)]) is None
-    assert strength_ratio([_done(MON, 59), _done(MON, 58), _done(MON, 600)]) == round(59 / 65, 2)
+    assert strength_ratio([_done(MON, 59), _done(MON, 58), _done(MON, 600)]) == round(59 / estimate_minutes(_done(MON, 59)["details"]["slots"]), 2)
     assert strength_ratio([_done(MON, 20)] * 3) == 0.8
     assert strength_ratio([_done(MON, 20, short={"kind": "x"})] * 5) is None
 
@@ -121,3 +123,32 @@ def test_short_version_and_way_back():
 def test_missed_bonus_does_not_weigh_on_regularity(bonus, planned, done):
     rows = week_rows([{"day": MON, "status": "done", "details": {}}, {"day": MON, "status": bonus, "details": {"optional": True}}], MON + timedelta(days=7), 2)
     assert (rows[0]["planned"], rows[0]["done"], rows[0]["met"]) == (planned, done, True)
+
+
+def _volume(sessions):
+    out = {}
+    for s in sessions:
+        for sl in s.details.get("slots", []):
+            out[sl["pattern"]] = out.get(sl["pattern"], 0) + int(sl["sets"])
+    return out
+
+
+def test_fifty_minutes_keep_a_full_muscle_building_volume():
+    """M1, M22 : la limite de temps ne doit plus vider les séances (épaules, bras et mollets disparaissaient)."""
+    for w in (0, 1, 3, 4):  # hors semaines allégées
+        ss = week(ANCHOR + timedelta(weeks=w), ANCHOR)
+        v = _volume(ss)
+        assert v["h_press"] + v["incline_press"] >= 8 and v["v_pull"] + v["h_pull"] >= 10 and v["hinge"] >= 4, (w, v)
+        assert {"lateral", "rear_delt", "biceps", "triceps", "calves"} <= set(v), (w, v)
+        assert all(s.duration_min <= 55 for s in ss if s.kind.startswith("strength"))
+
+
+def test_pairs_come_before_cuts_and_never_touch_the_first_lift():
+    slots, cut = fit(session_plan("upper_a", False), "upper_a", 200)
+    assert not cut and not any("pair" in sl for sl in slots), "assez de temps : séries classiques"
+    slots, _ = fit(session_plan("upper_a", False), "upper_a", 55)
+    assert "pair" not in slots[0] and sum("pair" in sl for sl in slots) == 4 and len(slots) >= 6
+    for limit in (45, 30, 15, 1):
+        slots, cut = fit(session_plan("upper_b", False, build=2), "upper_b", limit)
+        pairs = [sl["pair"] for sl in slots if "pair" in sl]
+        assert cut and len(slots) >= 2 and all(pairs.count(p) == 2 for p in pairs) and all(int(sl["sets"]) >= 2 for sl in slots), limit

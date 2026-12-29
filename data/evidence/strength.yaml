@@ -260,3 +260,143 @@
   applies_to: []
   confidence: "moyenne"
   verified_on: "2026-10-18"
+
+- id: STR-015
+  topic: hypertrophy
+  citation: "Pelland JC, Remmert JF, Robinson ZP, Hinson SR, Zourdos MC (2026). The Resistance Training Dose Response: Meta-Regressions Exploring the Effects of Weekly Volume and Frequency on Muscle Hypertrophy and Strength Gains. Sports medicine (Auckland, N.Z.)."
+  year: 2026
+  doi: "10.1007/s40279-025-02344-w"
+  pmid: "41343037"
+  url: "https://pubmed.ncbi.nlm.nih.gov/41343037/"
+  design: "méta-analyse"
+  finding_fr: "67 études (2 058 participants) : masse et force augmentent avec le nombre de séries hebdomadaires, avec des rendements décroissants, bien plus marqués pour la force. Compter une série indirecte pour une demie décrit le mieux les données. La fréquence compte pour la force, peu pour la masse."
+  limits_fr: "Surtout des hommes jeunes (79 %, 25 ans en moyenne). Ne donne pas de seuil unique : le volume utile dépend du temps disponible et de la récupération."
+  applies_to: [M1, M8, M22]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: STR-016
+  topic: strength
+  citation: "Iversen VM, Norum M, Schoenfeld BJ, Fimland MS (2021). No Time to Lift? Designing Time-Efficient Training Programs for Strength and Hypertrophy: A Narrative Review. Sports medicine (Auckland, N.Z.)."
+  year: 2021
+  doi: "10.1007/s40279-021-01490-1"
+  pmid: "34125411"
+  url: "https://pubmed.ncbi.nlm.nih.gov/34125411/"
+  design: "revue narrative"
+  finding_fr: "Musculation quand le temps manque : au moins 4 séries par muscle et par semaine à 6-15 répétitions, mouvements polyarticulaires en priorité. Supersets, drop sets et rest-pause divisent à peu près par deux la durée à volume égal. Échauffement limité aux exercices de la séance."
+  limits_fr: "Revue narrative destinée au grand public. Ces techniques semblent mieux convenir à la masse qu'à la force maximale ; peu d'essais longs."
+  applies_to: [M1, M22, G21]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-017
+  topic: strength
+  citation: "Halonen EJ, Gabriel I, Kelahaara MM, Ahtiainen JP, Hulmi JJ (2024). Does Taking a Break Matter-Adaptations in Muscle Strength and Size Between Continuous and Periodic Resistance Training. Scandinavian journal of medicine & science in sports."
+  year: 2024
+  doi: "10.1111/sms.14739"
+  pmid: "39364857"
+  url: "https://pubmed.ncbi.nlm.nih.gov/39364857/"
+  design: "essai contrôlé randomisé"
+  finding_fr: "42 adultes ont fini l'essai : 10 semaines d'arrêt entre deux blocs de 10 semaines donnent, à la fin, la même force et la même taille musculaire que 20 semaines continues. Les 5 premières semaines de reprise progressent plus vite."
+  limits_fr: "Participants non entraînés au départ, 2 séances par semaine. L'arrêt fait bien perdre force et taille ; elles reviennent vite. Blessures non étudiées."
+  applies_to: [G22]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-018
+  topic: hypertrophy
+  citation: "Roth C, Schoenfeld BJ, Behringer M (2022). Lean mass sparing in resistance-trained athletes during caloric restriction: the role of resistance training volume. European journal of applied physiology."
+  year: 2022
+  doi: "10.1007/s00421-022-04896-5"
+  pmid: "35146569"
+  url: "https://pubmed.ncbi.nlm.nih.gov/35146569/"
+  design: "revue systématique"
+  finding_fr: "15 études de sportifs entraînés en restriction calorique : les programmes à volume élevé (10 séries ou plus par muscle et par semaine) montrent peu ou pas de perte de masse maigre ; réduire le volume pendant la restriction semble défavorable."
+  limits_fr: "Volume calculable dans 4 études sur 15, surtout des femmes : les auteurs jugent les preuves insuffisantes pour conclure."
+  applies_to: [M1, M2]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: STR-019
+  topic: hypertrophy
+  citation: "Singer A, Wolf M, Generoso L, Arias E, Delcastillo K, Echevarria E, et al. (2024). Give it a rest: a systematic review with Bayesian meta-analysis on the effect of inter-set rest interval duration on muscle hypertrophy. Frontiers in sports and active living."
+  year: 2024
+  doi: "10.3389/fspor.2024.1429789"
+  pmid: "39205815"
+  url: "https://pubmed.ncbi.nlm.nih.gov/39205815/"
+  design: "méta-analyse"
+  finding_fr: "Repos entre séries et hypertrophie (méta-analyse bayésienne) : léger avantage à se reposer plus de 60 s, sans différence notable au-delà de 90 s."
+  limits_fr: "Effets petits et incertains, forte hétérogénéité entre études. Ne porte pas sur la force maximale, qui demande des repos plus longs."
+  applies_to: [M13, M22]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-020
+  topic: strength
+  citation: "Ramos-Campo DJ, Benito-Peinado PJ, Andreu-Caravaca L, Rojo-Tirado MA, Rubio-Arias JÁ (2024). Efficacy of Split Versus Full-Body Resistance Training on Strength and Muscle Growth: A Systematic Review With Meta-Analysis. Journal of strength and conditioning research."
+  year: 2024
+  doi: "10.1519/jsc.0000000000004774"
+  pmid: "38595233"
+  url: "https://pubmed.ncbi.nlm.nih.gov/38595233/"
+  design: "méta-analyse"
+  finding_fr: "14 études (392 sujets) : à volume égal, répartir les muscles sur plusieurs séances ou travailler tout le corps donne les mêmes gains de force et de masse. Le choix peut suivre les préférences et l'agenda."
+  limits_fr: "Peu d'études par muscle (4 à 6). Le résultat ne vaut qu'à volume hebdomadaire égal."
+  applies_to: [M1, M6]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-021
+  topic: strength
+  citation: "Haugen ME, Vårvik FT, Larsen S, Haugen AS, van den Tillaar R, Bjørnsen T (2023). Effect of free-weight vs. machine-based strength training on maximal strength, hypertrophy and jump performance - a systematic review and meta-analysis. BMC sports science, medicine & rehabilitation."
+  year: 2023
+  doi: "10.1186/s13102-023-00713-4"
+  pmid: "37582807"
+  url: "https://pubmed.ncbi.nlm.nih.gov/37582807/"
+  design: "méta-analyse"
+  finding_fr: "13 études (1 016 participants) : charges libres et machines donnent la même hypertrophie et la même détente ; la force progresse surtout sur la modalité entraînée."
+  limits_fr: "Cinq études seulement mesurent l'hypertrophie ; durée minimale de 6 semaines."
+  applies_to: [M7]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-022
+  topic: strength
+  citation: "Grgic J, Lazinica B, Garofolini A, Schoenfeld BJ, Saner NJ, Mikulic P (2019). The effects of time of day-specific resistance training on adaptations in skeletal muscle hypertrophy and muscle strength: A systematic review and meta-analysis. Chronobiology international."
+  year: 2019
+  doi: "10.1080/07420528.2019.1567524"
+  pmid: "30704301"
+  url: "https://pubmed.ncbi.nlm.nih.gov/30704301/"
+  design: "méta-analyse"
+  finding_fr: "11 études : s'entraîner le matin ou le soir donne des gains de force et de masse similaires. La force du matin, plus basse au départ, rattrape celle du soir si l'on s'entraîne le matin."
+  limits_fr: "Onze études de qualité moyenne à bonne, durée courte."
+  applies_to: [G6]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: STR-023
+  topic: strength
+  citation: "Rogerson D, Nolan D, Androulakis Korakakis P, Immonen V, Wolf M, Bell L (2024). Deloading Practices in Strength and Physique Sports: A Cross-sectional Survey. Sports medicine - open."
+  year: 2024
+  doi: "10.1186/s40798-024-00691-y"
+  pmid: "38499934"
+  url: "https://pubmed.ncbi.nlm.nih.gov/38499934/"
+  design: "étude observationnelle"
+  finding_fr: "Enquête auprès de sportifs de force et de physique : une semaine allégée dure environ 6 jours, toutes les 5 à 6 semaines, avec moins de volume, moins de charge et plus de répétitions en réserve, à fréquence égale."
+  limits_fr: "Décrit des pratiques déclarées, pas une efficacité : aucun effet n'est mesuré."
+  applies_to: [G2]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: STR-024
+  topic: strength
+  citation: "Androulakis-Korakakis P, Michalopoulos N, Fisher JP, Keogh J, Loenneke JP, Helms E, et al. (2021). The Minimum Effective Training Dose Required for 1RM Strength in Powerlifters. Frontiers in sports and active living."
+  year: 2021
+  doi: "10.3389/fspor.2021.713655"
+  pmid: "34527944"
+  url: "https://pubmed.ncbi.nlm.nih.gov/34527944/"
+  design: "étude observationnelle"
+  finding_fr: "Powerlifters : environ 3 à 6 séries de travail de 1 à 5 répétitions par semaine et par mouvement, à plus de 80 % du 1RM et proche de l'effort maximal, suffisent pour progresser pendant 6 à 12 semaines."
+  limits_fr: "Entretiens, enquêtes et petits essais (25 athlètes). Concerne la force sur trois mouvements, pas la masse musculaire."
+  applies_to: [M2, G21]
+  confidence: "faible"
+  verified_on: "2026-12-29"

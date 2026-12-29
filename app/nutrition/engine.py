@@ -10,6 +10,8 @@ PAL = {"sédentaire": 1.25, "mixte": 1.40, "physique": 1.60}  # activité quotid
 MET = {"run": 8.0, "bike": 7.0, "strength": 4.0, "swim": 6.0, "walk": 3.5, "other": 4.0, "hybrid": 6.0}  # hybride (CrossFit, Hyrox) : valeur moyenne entre aérobie (≈ 6) et metcons (≈ 8+)
 KIND_SPORT = {"run_easy": "run", "run_long": "run", "run_quality": "run", "strength_upper": "strength", "strength_lower": "strength",
               "strength_full": "strength", "strength_crossfit": "hybrid", "sport_bike": "bike", "sport_swim": "swim", "sport_walk": "walk", "sport_other": "other"}
+MAX_DEFICIT = 500  # N13 : au-delà, le gain de masse maigre en musculation disparaît en moyenne (STR-014)
+MIN_RATE = 0.0025  # N13 : en dessous, la perte se confond avec les variations d'eau
 MIN_KCAL = {"homme": 1500, "femme": 1200}
 
 
@@ -22,6 +24,7 @@ class NutritionProfile:
     work: str = "sédentaire"
     direction: str = "perdre"  # perdre | maintenir | prendre
     target_kg: float | None = None
+    goal_weeks: float | None = None  # semaines avant la date de l'objectif de poids (N13)
     weeks_to_event: int | None = None
     blocked_reason: str | None = None  # S4/S6 : pas de déficit
     exercise_kcal_day: float = 0.0
@@ -46,6 +49,10 @@ def build_profile(facts: dict[str, Any], today: date, latest_kg: float | None, s
     t = facts.get("goal.target_weight_kg")
     p.target_kg = float(t) if isinstance(t, int | float) and t else None
     p.weeks_to_event = weeks_to_event
+    try:
+        p.goal_weeks = (date.fromisoformat(str(facts.get("goal.target_date"))) - today).days / 7
+    except ValueError:
+        p.goal_weeks = None
     cond = set(facts.get("health.conditions") or [])
     if p.age < 18:
         p.blocked_reason = "Mineur : pas de plan de perte de poids (règle N7). Parlez-en à un professionnel de santé."
@@ -60,13 +67,24 @@ def build_profile(facts: dict[str, Any], today: date, latest_kg: float | None, s
     return p
 
 
+def loss_rate(p: NutritionProfile) -> float:
+    """Rythme de perte visé (part du poids par semaine). N4 donne le maximum ; N13 le ramène au rythme utile pour la date choisie et borne le déficit."""
+    rate = 0.005 if (p.weeks_to_event is not None and p.weeks_to_event <= 12) else 0.0075  # N4 : 0,5 % près d'un objectif, 0,75 % sinon
+    if p.target_kg and p.weight_kg <= p.target_kg:
+        return 0.0  # objectif atteint : maintien
+    rate = min(rate, max(MAX_DEFICIT * 7 / KCAL_PER_KG / p.weight_kg, 0.005))
+    if p.target_kg and p.goal_weeks and p.goal_weeks >= 1:
+        rate = min(rate, max((p.weight_kg - p.target_kg) / p.goal_weeks / p.weight_kg, MIN_RATE))
+    return rate
+
+
 def targets(p: NutritionProfile, day_load: str = "mean") -> dict[str, Any]:
     """Cibles du jour. `day_load` : training | rest | mean (±120 kcal de glucides selon la charge, moyenne inchangée)."""
     bmr = bmr_mifflin(p.sex, p.weight_kg, p.height_cm, p.age)
     tdee = bmr * PAL.get(p.work, 1.25) + p.exercise_kcal_day
     rate = 0.0
     if p.direction == "perdre" and not p.blocked_reason:
-        rate = 0.005 if (p.weeks_to_event is not None and p.weeks_to_event <= 12) else 0.0075  # N4 : 0,5 % près d'un objectif, 0,75 % sinon
+        rate = loss_rate(p)
     elif p.direction == "prendre" and not p.blocked_reason:
         rate = -0.0025
     deficit = rate * p.weight_kg * KCAL_PER_KG / 7
@@ -81,7 +99,7 @@ def targets(p: NutritionProfile, day_load: str = "mean") -> dict[str, Any]:
     rounded = -(-kcal_day // 10) * 10 if (limited or kcal_day <= floor + 1) else round(kcal_day / 10) * 10  # plancher appliqué : on arrondit vers le haut, jamais sous le BMR
     out = {"kcal": int(rounded), "protein_g": protein, "carbs_g": carbs, "fat_g": fat, "fiber_g": 28, "bmr": round(bmr),
            "tdee": round(tdee), "deficit_kcal": round(max(tdee - kcal, 0)), "rate_pct_per_week": round(rate * 100, 2), "floor_applied": limited,
-           "day_load": day_load, "rules": ["N1", "N2", "N3"]}
+           "day_load": day_load, "rules": ["N1", "N2", "N3"] + (["N13"] if p.direction == "perdre" and not p.blocked_reason else [])}
     if p.blocked_reason:
         out["notice"] = p.blocked_reason
     elif limited:
@@ -205,7 +223,7 @@ def advice(p: NutritionProfile, tg: dict[str, Any], tr: dict[str, Any], adherenc
     if p.direction == "perdre" and not p.blocked_reason:
         if rate is None:
             out.append("Pesez-vous au moins deux fois par semaine, le matin : la tendance sur plusieurs semaines compte, pas le chiffre d'un jour (N5).")
-        elif adherence_days >= 14 and rate > -0.25:
+        elif adherence_days >= 14 and rate > -min(0.25, tg["rate_pct_per_week"] / 2):
             out.append(f"Votre poids baisse d'environ {abs(rate):.2f} % par semaine, sous l'objectif ({tg['rate_pct_per_week']} %). "
                        "Vérifiez d'abord que vos repas sont bien tous renseignés ; sinon une baisse de 100 à 150 kcal par jour est raisonnable (N4).")
         elif rate < -1.0:

@@ -53,4 +53,6 @@ iPhone: long-press the icon → Remove App. Android: long-press → Uninstall (o
 ## Session reminders and calendar
 
 - *Coach → Notifications et conseils par mail → Rappels de séance*: usual time for each weekday and how long before to notify. Tapping the notification opens the session, with *Reschedule*, *20 min version* and *Finish*. iOS does not display buttons inside web notifications; Android and desktop browsers do.
+- *Me prévenir la veille* (same card): an evening push, at the time you choose, with the type, time and duration of the next day's sessions. Nothing is sent before a rest day.
+- *Préparer la semaine suivante chaque dimanche*: generates the next week on Sunday when it is empty; a week already planned is never replaced and a paused plan is not restarted.
 - *Séances dans mon agenda* creates a private `/calendar/<token>.ics` link. Anyone holding the link can read session titles and times, so treat it like a password; renew or delete it from the same screen. The device must be able to reach the server (home network or VPN) to refresh it, and decides how often it does.

@@ -58,12 +58,40 @@ def message(at: datetime, rows: list[dict[str, Any]], now: datetime) -> tuple[st
     return title, f"{names} · {at.strftime('%H:%M')} · {sum(r['duration_min'] for r in rows)} min"
 
 
+def eve_message(rows: list[dict[str, Any]], prefs: dict[str, Any]) -> tuple[str, str]:
+    """Rappel de la veille : type de séance dans le titre, détail et heure dans le texte."""
+    from app.coach.week_ahead import session_type
+
+    rows = sorted(rows, key=lambda r: start_of(r, prefs))
+    kinds = " + ".join(dict.fromkeys(session_type(r) for r in rows))
+    body = " + ".join((i18n.tr("Bonus") + " : " if (r["details"] or {}).get("optional") else "") + f"{i18n.tr(r['title'])} · {start_of(r, prefs):%H:%M} · {r['duration_min']} min" for r in rows)
+    return i18n.tr("Demain : {x}", x=kinds), body
+
+
+def remind_eve(repo: Repo, notifier: notify.Notifier, user_id: int, now: datetime, prefs: dict[str, Any]) -> int:
+    """La veille au soir, à l'heure choisie : une seule notification pour les séances prévues le lendemain, jamais après minuit."""
+    local = now.astimezone(tz())
+    if not prefs["evening_enabled"] or local.strftime("%H:%M") < prefs["evening_time"]:
+        return 0
+    day = local.date() + timedelta(days=1)
+    rows = [r for r in repo.list_sessions(user_id, day, day + timedelta(days=1)) if r["status"] == "planned"]
+    kind = f"eve:{day.isoformat()}"
+    failed = repo.last_notify(user_id, kind, ok_only=False)
+    if not rows or repo.last_notify(user_id, kind) or (failed and datetime.now(UTC) - failed < RETRY_AFTER):
+        return 0
+    title, body = eve_message(rows, prefs)
+    return int(notify.deliver(repo, notifier, user_id, kind, "push", title, body, prefs, url=f"/?session={rows[0]['id']}"))
+
+
 def remind(repo: Repo, notifier: notify.Notifier, user_id: int, now: datetime) -> int:
     prefs = repo.get_prefs(user_id)
-    if not prefs["reminders_enabled"] or not notify.has_push_target(repo, user_id, prefs):
+    if not notify.has_push_target(repo, user_id, prefs):
         return 0
+    eve = remind_eve(repo, notifier, user_id, now, prefs)
+    if not prefs["reminders_enabled"]:
+        return eve
     today = now.astimezone(tz()).date()
-    sent = 0
+    sent = eve
     for at, rows in due(repo.list_sessions(user_id, today, today + timedelta(days=2)), prefs, now):
         kind = f"reminder:{at.strftime('%Y-%m-%dT%H:%M')}"  # le journal sert de garde : un seul rappel réussi par créneau, même après un redémarrage
         failed = repo.last_notify(user_id, kind, ok_only=False)

@@ -23,14 +23,14 @@ def test_bmr_and_targets_for_the_reference_profile():
     assert round(eng.bmr_mifflin("homme", 67, 159, 25)) == 1544
     p = eng.build_profile(FACTS, date(2026, 10, 18), None, [], None)
     tg = eng.targets(p)
-    assert tg["protein_g"] == 134 and tg["fat_g"] == 54 and tg["rate_pct_per_week"] == 0.75
+    assert tg["protein_g"] == 134 and tg["fat_g"] == 54 and tg["rate_pct_per_week"] == 0.68  # N13 : 500 kcal par jour au plus
     assert tg["kcal"] >= max(tg["bmr"], 1500) and tg["deficit_kcal"] > 300 and tg["carbs_g"] > 100
     near = eng.build_profile(FACTS, date(2026, 10, 18), None, [], 7)
     assert eng.targets(near)["rate_pct_per_week"] == 0.5 and eng.targets(near)["kcal"] > tg["kcal"]  # près d'un objectif : déficit plus doux
 
 
 def test_floor_safety_and_training_day_shift():
-    p = eng.build_profile({**FACTS, "body.weight_kg": 45, "body.height_cm": 150}, date(2026, 10, 18), None, [], None)
+    p = eng.build_profile({**FACTS, "body.weight_kg": 45, "body.height_cm": 150, "goal.target_weight_kg": 42}, date(2026, 10, 18), None, [], None)
     tg = eng.targets(p)
     assert tg["kcal"] >= 1500 and tg["floor_applied"] is True and "plancher" in tg["notice"]
     assert eng.targets(p, "rest")["kcal"] >= eng.targets(p)["bmr"]  # jamais sous le métabolisme de base, même un jour de repos

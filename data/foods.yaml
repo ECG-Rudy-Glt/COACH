@@ -1,0 +1,47 @@
+# Aliments du plan nutritionnel (règle N14) : valeurs pour 100 g, comestible, sans sel ajouté.
+# Source : USDA FoodData Central, SR Legacy (avril 2018), domaine public ; `fdc` = identifiant de l'aliment (https://fdc.nal.usda.gov/).
+# `raw` : poids cru pour 1 g cuit, rapport des énergies cru et cuit de la même table. `tags` : allergènes et régimes (voir app/nutrition/menu.py).
+oats: {name: "flocons d'avoine", fdc: 173904, kcal: 379, protein: 13.15, carbs: 67.7, fat: 6.52, fiber: 10.1, tags: [gluten], shelf: "Épicerie"}
+greek_yogurt: {name: "yaourt grec ou skyr nature 0 %", fdc: 170894, kcal: 59, protein: 10.19, carbs: 3.6, fat: 0.39, fiber: 0, tags: [lait], shelf: "Frais"}
+egg: {name: "œufs", fdc: 173424, kcal: 155, protein: 12.58, carbs: 1.12, fat: 10.61, fiber: 0, tags: [œufs], shelf: "Frais"}
+wholemeal_bread: {name: "pain complet", fdc: 172688, kcal: 252, protein: 12.45, carbs: 42.71, fat: 3.5, fiber: 6, tags: [gluten], shelf: "Boulangerie"}
+banana: {name: "banane", fdc: 173944, kcal: 89, protein: 1.09, carbs: 22.84, fat: 0.33, fiber: 2.6, tags: [], shelf: "Fruits et légumes"}
+apple: {name: "pomme", fdc: 171688, kcal: 52, protein: 0.26, carbs: 13.81, fat: 0.17, fiber: 2.4, tags: [], shelf: "Fruits et légumes"}
+berries: {name: "fruits rouges (frais ou surgelés)", fdc: 167755, kcal: 52, protein: 1.2, carbs: 11.94, fat: 0.65, fiber: 6.5, tags: [], shelf: "Fruits et légumes"}
+kiwi: {name: "kiwi", fdc: 168153, kcal: 61, protein: 1.14, carbs: 14.66, fat: 0.52, fiber: 3, tags: [], shelf: "Fruits et légumes"}
+orange: {name: "orange", fdc: 169097, kcal: 47, protein: 0.94, carbs: 11.75, fat: 0.12, fiber: 2.4, tags: [], shelf: "Fruits et légumes"}
+chicken: {name: "blanc de poulet", fdc: 171477, kcal: 165, protein: 31.02, carbs: 0, fat: 3.57, fiber: 0, tags: [viande], shelf: "Viandes et poissons"}
+turkey: {name: "blanc de dinde", fdc: 174516, kcal: 136, protein: 29.51, carbs: 0, fat: 1.97, fiber: 0, tags: [viande], shelf: "Viandes et poissons"}
+beef: {name: "bœuf haché 5 %", fdc: 171791, kcal: 174, protein: 26.29, carbs: 0, fat: 6.8, fiber: 0, tags: [viande], shelf: "Viandes et poissons"}
+salmon: {name: "saumon", fdc: 175168, kcal: 206, protein: 22.1, carbs: 0, fat: 12.35, fiber: 0, tags: [poisson], shelf: "Viandes et poissons"}
+trout: {name: "truite", fdc: 173718, kcal: 168, protein: 23.8, carbs: 0, fat: 7.38, fiber: 0, tags: [poisson], shelf: "Viandes et poissons"}
+cod: {name: "cabillaud", fdc: 171956, kcal: 105, protein: 22.83, carbs: 0, fat: 0.86, fiber: 0, tags: [poisson], shelf: "Viandes et poissons"}
+tuna: {name: "thon au naturel égoutté", fdc: 173709, kcal: 86, protein: 19.44, carbs: 0, fat: 0.96, fiber: 0, tags: [poisson], shelf: "Épicerie"}
+sardines: {name: "sardines à l'huile égouttées", fdc: 175139, kcal: 208, protein: 24.62, carbs: 0, fat: 11.45, fiber: 0, tags: [poisson], shelf: "Épicerie"}
+rice: {name: "riz complet cuit", fdc: 169704, kcal: 123, protein: 2.74, carbs: 25.58, fat: 0.97, fiber: 1.6, tags: [], shelf: "Épicerie", raw: 0.34}
+pasta: {name: "pâtes complètes cuites", fdc: 168910, kcal: 149, protein: 5.99, carbs: 30.07, fat: 1.71, fiber: 3.9, tags: [gluten], shelf: "Épicerie", raw: 0.42}
+couscous: {name: "semoule cuite", fdc: 169700, kcal: 112, protein: 3.79, carbs: 23.22, fat: 0.16, fiber: 1.4, tags: [gluten], shelf: "Épicerie", raw: 0.3}
+quinoa: {name: "quinoa cuit", fdc: 168917, kcal: 120, protein: 4.4, carbs: 21.3, fat: 1.92, fiber: 2.8, tags: [], shelf: "Épicerie", raw: 0.33}
+buckwheat: {name: "sarrasin cuit", fdc: 170686, kcal: 92, protein: 3.38, carbs: 19.94, fat: 0.62, fiber: 2.7, tags: [], shelf: "Épicerie", raw: 0.27}
+potato: {name: "pommes de terre vapeur", fdc: 170440, kcal: 86, protein: 1.71, carbs: 20.01, fat: 0.1, fiber: 1.8, tags: [], shelf: "Fruits et légumes"}
+sweet_potato: {name: "patate douce cuite", fdc: 168484, kcal: 76, protein: 1.37, carbs: 17.72, fat: 0.14, fiber: 2.5, tags: [], shelf: "Fruits et légumes"}
+lentils: {name: "lentilles cuites", fdc: 172421, kcal: 116, protein: 9.02, carbs: 20.13, fat: 0.38, fiber: 7.9, tags: [], shelf: "Épicerie", raw: 0.33}
+chickpeas: {name: "pois chiches cuits", fdc: 173757, kcal: 164, protein: 8.86, carbs: 27.42, fat: 2.59, fiber: 7.6, tags: [], shelf: "Épicerie"}
+kidney_beans: {name: "haricots rouges cuits", fdc: 175194, kcal: 127, protein: 8.67, carbs: 22.8, fat: 0.5, fiber: 7.4, tags: [], shelf: "Épicerie"}
+tofu: {name: "tofu ferme", fdc: 172475, kcal: 144, protein: 17.27, carbs: 2.78, fat: 8.72, fiber: 2.3, tags: [soja], shelf: "Frais"}
+tempeh: {name: "tempeh", fdc: 174272, kcal: 192, protein: 20.29, carbs: 7.64, fat: 10.8, fiber: 0, tags: [soja], shelf: "Frais"}
+soy_milk: {name: "boisson au soja", fdc: 172446, kcal: 54, protein: 3.27, carbs: 6.28, fat: 1.75, fiber: 0.6, tags: [soja], shelf: "Épicerie"}
+olive_oil: {name: "huile d'olive", fdc: 171413, kcal: 884, protein: 0, carbs: 0, fat: 100, fiber: 0, tags: [], shelf: "Épicerie"}
+rapeseed_oil: {name: "huile de colza", fdc: 172336, kcal: 884, protein: 0, carbs: 0, fat: 100, fiber: 0, tags: [], shelf: "Épicerie"}
+almonds: {name: "amandes", fdc: 170567, kcal: 579, protein: 21.15, carbs: 21.55, fat: 49.93, fiber: 12.5, tags: [fruits à coque], shelf: "Épicerie"}
+walnuts: {name: "noix", fdc: 170187, kcal: 654, protein: 15.23, carbs: 13.71, fat: 65.21, fiber: 6.7, tags: [fruits à coque], shelf: "Épicerie"}
+peanut_butter: {name: "beurre de cacahuète", fdc: 172470, kcal: 598, protein: 22.21, carbs: 22.31, fat: 51.36, fiber: 5, tags: [arachides], shelf: "Épicerie"}
+feta: {name: "feta", fdc: 173420, kcal: 265, protein: 14.21, carbs: 3.88, fat: 21.49, fiber: 0, tags: [lait], shelf: "Frais"}
+broccoli: {name: "brocoli", fdc: 169967, kcal: 35, protein: 2.38, carbs: 7.18, fat: 0.41, fiber: 3.3, tags: [], shelf: "Fruits et légumes"}
+green_beans: {name: "haricots verts", fdc: 169141, kcal: 35, protein: 1.89, carbs: 7.88, fat: 0.28, fiber: 3.2, tags: [], shelf: "Fruits et légumes"}
+carrots: {name: "carottes", fdc: 170394, kcal: 35, protein: 0.76, carbs: 8.22, fat: 0.18, fiber: 3, tags: [], shelf: "Fruits et légumes"}
+spinach: {name: "épinards", fdc: 168463, kcal: 23, protein: 2.97, carbs: 3.75, fat: 0.26, fiber: 2.4, tags: [], shelf: "Fruits et légumes"}
+zucchini: {name: "courgettes", fdc: 169292, kcal: 15, protein: 1.14, carbs: 2.69, fat: 0.36, fiber: 1, tags: [], shelf: "Fruits et légumes"}
+tomatoes: {name: "tomates", fdc: 170457, kcal: 18, protein: 0.88, carbs: 3.89, fat: 0.2, fiber: 1.2, tags: [], shelf: "Fruits et légumes"}
+pepper: {name: "poivron rouge", fdc: 170108, kcal: 26, protein: 0.99, carbs: 6.03, fat: 0.3, fiber: 2.1, tags: [], shelf: "Fruits et légumes"}
+salad: {name: "salade verte", fdc: 169247, kcal: 17, protein: 1.23, carbs: 3.29, fat: 0.3, fiber: 2.1, tags: [], shelf: "Fruits et légumes"}

@@ -18,7 +18,7 @@ def shorten(row: dict[str, Any]) -> dict[str, Any] | None:
         kind, title = "run_easy", "Footing court"  # pas d'intensité ni de côtes sans échauffement complet
     elif d.get("slots"):
         main = [s for s in d["slots"] if s["role"] == "compound"][:2] or d["slots"][:2]
-        slots = [{**s, "sets": str(min(int(s["sets"]), 3)), "rest": "1 à 1 min 30"} for s in main]
+        slots = [{**{k: v for k, v in s.items() if k not in ("pair", "pair_with")}, "sets": str(min(int(s["sets"]), 3)), "rest": "1 à 1 min 30"} for s in main]
         details, kind, title = {**d, "slots": slots}, row["kind"], row["title"]
     else:
         return None

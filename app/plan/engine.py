@@ -20,12 +20,12 @@ DEFAULT_EASY_PACE = 6.5  # min/km si aucune donnée
 GROWTH_STEP = 1.08  # G1 : montée ≤ 10 % par semaine
 TAPER_FACTOR = 0.6  # C6 : affûtage à 60 % du volume de la dernière semaine de montée
 UNDER_DELIVERY = 0.97  # G11 : une semaine qui n'atteint pas 97 % du volume visé sert de base à la suivante
-CAP_TOLERANCE = 1.1  # G6 : la durée d'une séance de musculation est une estimation (35 min + 6 min par exercice), respectée à 10 % près
+CAP_TOLERANCE = 1.1  # G6 : la durée d'une séance de musculation est une estimation (M22), respectée à 10 % près
 LAYOFF_WEEKS = 4  # G8 : nombre de semaines sans course à partir duquel la reprise (G3) s'applique même sans historique mesuré
 RETURN_GROWTH_MAX = 1.15  # G3 : reprise après arrêt, retour au niveau habituel en 4 à 6 semaines
 DELOAD_FACTOR = 0.65  # G2 : semaine allégée (−35 %)
 LED_LONG_SHARE = 0.45  # G23 : part de la sortie longue quand la semaine ne compte que trois courses
-RETURN_LOAD = 0.85  # G22 : charges conseillées pendant la reprise
+RETURN_LOADS = {2: 0.9, 1: 0.95}  # G22 : charges conseillées selon le nombre de semaines avant le premier bloc
 KEY = {"run_long", "run_quality", "strength_lower"}
 RUN_ZONES = {"genou", "cheville", "hanche", "tibia", "tendon d'Achille", "mollet", "pied", "ischio-jambiers"}  # S2 : zones qui portent la course
 
@@ -832,11 +832,11 @@ def _week(p: Profile, monday: date, w: int, run_min: float, deload: bool, taper:
                      "Si elle persiste ou augmente, consultez un professionnel de santé.")
     light = cyc.intro and not taper  # G22
     if light:
-        notes.append("Reprise en douceur (G22) : charges allégées, aucune série difficile. Arrêtez un exercice qui réveille une douleur et signalez-la dans le retour de séance.")
+        notes.append("Reprise en douceur (G22) : charges un peu allégées, aucune série à l'échec. Arrêtez un exercice qui réveille une douleur et signalez-la dans le retour de séance.")
     notes += _injury_notes(p) + list(dict.fromkeys(dropped))
     out = []
     for d, kind, variant in sorted(placed):
-        out.append(_make(p, kind, variant, monday + timedelta(days=d), w, long_min, q_min, easy_min, deload or (light and kind.startswith("strength")), taper, run_priority, notes, cyc, run_min_in))
+        out.append(_make(p, kind, variant, monday + timedelta(days=d), w, long_min, q_min, easy_min, deload, taper, run_priority, notes, cyc, run_min_in))
     return _enforce_caps(p, out)
 
 
@@ -886,25 +886,27 @@ def _make(p: Profile, kind: str, variant: str, day: date, w: int, long_min: int,
             if sl["role"] == "accessory":
                 sl["sets"] = str(max(2, int(sl["sets"]) - 1))
     if cyc.intro and not taper:
+        left = max((date.fromisoformat(cyc.anchor) - (day - timedelta(days=day.weekday()))).days // 7, 1)
         for sl in slots:
-            sl["light"] = RETURN_LOAD
+            sl["light"] = RETURN_LOADS.get(left, RETURN_LOADS[2])
+            if left >= 2 and sl["role"] != "core":  # première semaine : une série de moins et 3 répétitions en réserve, pour limiter les courbatures
+                sl["sets"], sl["rir"], sl["rpe"] = str(max(2, int(sl["sets"]) - 1)), "3", S.RPE["3"]
     title = S.TITLES[variant] + (" (entretien)" if maint and variant == "lower" else "")
-    rules = (["G22"] if cyc.intro and not taper else []) + ["M1" if not maint else "M2", "M3", "M5", "M7"] + (["M6"] if p.focus_upper else []) + (["I1", "I2"] if kind == "strength_lower" else [])
     cap = _cap(p, day) if p.caps_declared else None
     trimmed = False
-    def minutes() -> int:
-        return round((35 + 6 * len(slots)) * p.strength_ratio)  # G12, corrigé par les durées réelles (G24)
-
-    while cap and minutes() > cap * CAP_TOLERANCE and len(slots) > 2:  # G6 (à 10 % près) : accessoires, puis gainage, puis mouvements au-delà des deux premiers
-        by_role = {r: [i for i, sl in enumerate(slots) if sl["role"] == r] for r in ("accessory", "core")}
-        order = by_role["accessory"] or by_role["core"] or list(range(2, len(slots)))
-        slots.pop(order[-1])
-        trimmed = True
+    if cap:  # G6, G12 (à 10 % près), M22
+        slots, trimmed = S.fit(slots, variant, cap * CAP_TOLERANCE, p.strength_ratio)
+    minutes = round(S.estimate_minutes(slots) * p.strength_ratio)  # corrigé par les durées réelles (G24)
+    rules = ["G22"] if cyc.intro and not taper else []
+    rules += ["M1" if not maint else "M2", "M3", "M5", "M7"] + (["M22"] if any(sl.get("pair") for sl in slots) else [])
+    rules += (["M6"] if p.focus_upper else []) + (["I1", "I2"] if kind == "strength_lower" else [])
     sess_notes = list(notes)
     if trimmed:
-        sess_notes.append("Séance raccourcie pour tenir dans votre durée maximale (G6) : les exercices d'appoint passent en premier.")
+        sess_notes.append("Séance raccourcie pour tenir dans votre durée maximale (G6) : quelques séries en moins, les mouvements principaux d'abord.")
+    if any(sl.get("pair") for sl in slots):
+        sess_notes.append("Exercices enchaînés par deux (M22) : même volume en moins de temps. Faites une série de chaque, puis reposez-vous ; si un poste est pris, faites-les l'un après l'autre.")
     if kind == "strength_lower":
         sess_notes.append("Priorité course : les jambes restent en entretien (force, pas d'épuisement)." if maint else
                           "Jambes une fois par semaine : force, loin des séances de course clés.")
     sess_notes.append("Progression : quand vous atteignez le haut de la fourchette sur toutes les séries, ajoutez 2,5 kg (haut du corps) ou 5 kg (jambes).")
-    return Session(day, kind, title, minutes(), {"variant": variant, "slots": slots}, rules, sess_notes)
+    return Session(day, kind, title, minutes, {"variant": variant, "slots": slots}, rules, sess_notes)

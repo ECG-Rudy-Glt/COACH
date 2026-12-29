@@ -1,0 +1,183 @@
+# Base de publications vérifiées : récupération, santé, habitudes, tendons.
+# Notices et résumés lus dans Europe PMC le 2026-12-29.
+- id: REC-007
+  topic: sleep
+  citation: "Walsh NP, Halson SL, Sargent C, Roach GD, Nédélec M, Gupta L, et al. (2020). Sleep and the athlete: narrative review and 2021 expert consensus recommendations. British journal of sports medicine."
+  year: 2020
+  doi: "10.1136/bjsports-2020-102025"
+  pmid: "33144349"
+  url: "https://pubmed.ncbi.nlm.nih.gov/33144349/"
+  design: "position stand"
+  finding_fr: "Consensus d'experts sur le sommeil du sportif : pas de durée unique (7-9 h) idéale pour tous, mais une approche individuelle selon le besoin perçu. Dormir habituellement moins de 7 h augmente la sensibilité aux infections respiratoires."
+  limits_fr: "Beaucoup d'études peu contrôlées, peu de femmes ; l'effet d'une ou deux nuits courtes sur la performance reste incertain."
+  applies_to: [N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-008
+  topic: recovery
+  citation: "Wiewelhove T, Döweling A, Schneider C, Hottenrott L, Meyer T, Kellmann M, et al. (2019). A Meta-Analysis of the Effects of Foam Rolling on Performance and Recovery. Frontiers in physiology."
+  year: 2019
+  doi: "10.3389/fphys.2019.00376"
+  pmid: "31024339"
+  url: "https://pubmed.ncbi.nlm.nih.gov/31024339/"
+  design: "méta-analyse"
+  finding_fr: "21 études : le rouleau de massage améliore un peu la souplesse et le sprint avant l'effort, et réduit légèrement la douleur musculaire après. Effets globalement faibles, plus utiles à l'échauffement qu'à la récupération."
+  limits_fr: "Effets faibles ou négligeables selon les mesures ; protocoles variés."
+  applies_to: [G5]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-009
+  topic: recovery
+  citation: "Grgic J (2023). Effects of post-exercise cold-water immersion on resistance training-induced gains in muscular strength: a meta-analysis. European journal of sport science."
+  year: 2023
+  doi: "10.1080/17461391.2022.2033851"
+  pmid: "35068365"
+  url: "https://pubmed.ncbi.nlm.nih.gov/35068365/"
+  design: "méta-analyse"
+  finding_fr: "10 études (170 participants) : l'immersion en eau froide après la musculation réduit un peu les gains de force (ES −0,23), surtout quand seuls les membres entraînés sont immergés."
+  limits_fr: "Presque uniquement des hommes ; pas d'effet significatif pour l'immersion du corps entier."
+  applies_to: [M5]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-010
+  topic: recovery
+  citation: "Meeusen R, Duclos M, Foster C, Fry A, Gleeson M, Nieman D, et al. (2013). Prevention, diagnosis, and treatment of the overtraining syndrome: joint consensus statement of the European College of Sport Science and the American College of Sports Medicine. Medicine and science in sports and exercise."
+  year: 2013
+  doi: "10.1249/mss.0b013e318279a10a"
+  pmid: "23247672"
+  url: "https://pubmed.ncbi.nlm.nih.gov/23247672/"
+  design: "position stand"
+  finding_fr: "Consensus ECSS et ACSM : le surentraînement est une mauvaise adaptation prolongée, dont le diagnostic se fait par exclusion (maladie, manque d'énergie, de glucides, de protéines ou de fer). Aucun marqueur unique n'est validé."
+  limits_fr: "Texte de 2013 ; la frontière avec la fatigue passagère reste floue."
+  applies_to: [G4, G5]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-011
+  topic: health
+  citation: "Bull FC, Al-Ansari SS, Biddle S, Borodulin K, Buman MP, Cardon G, et al. (2020). World Health Organization 2020 guidelines on physical activity and sedentary behaviour. British journal of sports medicine."
+  year: 2020
+  doi: "10.1136/bjsports-2020-102955"
+  pmid: "33239350"
+  url: "https://pubmed.ncbi.nlm.nih.gov/33239350/"
+  design: "position stand"
+  finding_fr: "Lignes directrices de l'OMS 2020 : combiner chaque semaine activité d'endurance et renforcement musculaire, réduire la sédentarité ; un peu vaut mieux que rien, davantage vaut mieux pour la santé."
+  limits_fr: "Recommandations de santé publique, pas un programme de performance. Seuil de sédentarité non chiffré faute de preuves."
+  applies_to: [G21]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: REC-012
+  topic: health
+  citation: "Momma H, Kawakami R, Honda T, Sawada SS (2022). Muscle-strengthening activities are associated with lower risk and mortality in major non-communicable diseases: a systematic review and meta-analysis of cohort studies. British journal of sports medicine."
+  year: 2022
+  doi: "10.1136/bjsports-2021-105061"
+  pmid: "35228201"
+  url: "https://pubmed.ncbi.nlm.nih.gov/35228201/"
+  design: "méta-analyse"
+  finding_fr: "Cohortes : le renforcement musculaire va avec un risque de mortalité et de maladies chroniques plus faible de 10 à 17 %, avec un maximum vers 30 à 60 min par semaine ; l'association avec l'endurance est encore plus favorable."
+  limits_fr: "Études d'observation : association, pas preuve de cause. Effet de volumes élevés incertain."
+  applies_to: [G21]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-013
+  topic: health
+  citation: "Mandsager K, Harb S, Cremer P, Phelan D, Nissen SE, Jaber W (2018). Association of Cardiorespiratory Fitness With Long-term Mortality Among Adults Undergoing Exercise Treadmill Testing. JAMA network open."
+  year: 2018
+  doi: "10.1001/jamanetworkopen.2018.3605"
+  pmid: "30646252"
+  url: "https://pubmed.ncbi.nlm.nih.gov/30646252/"
+  design: "étude observationnelle"
+  finding_fr: "122 007 adultes testés sur tapis, suivis 8,4 ans : plus la capacité cardiorespiratoire est élevée, plus la mortalité est basse, sans plafond observé."
+  limits_fr: "Patients adressés pour un test dans un seul centre : association, pas preuve de cause."
+  applies_to: [C1]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-014
+  topic: habit
+  citation: "Silva MAVD, São-João TM, Brizon VC, Franco DH, Mialhe FL (2018). Impact of implementation intentions on physical activity practice in adults: A systematic review and meta-analysis of randomized clinical trials. PloS one."
+  year: 2018
+  doi: "10.1371/journal.pone.0206294"
+  pmid: "30427874"
+  url: "https://pubmed.ncbi.nlm.nih.gov/30427874/"
+  design: "méta-analyse"
+  finding_fr: "13 essais randomisés : décider à l'avance quand, où et comment on s'entraîne augmente la pratique (effet 0,25) lorsque ce plan est renforcé au fil du temps."
+  limits_fr: "Participants souvent malades ou sédentaires ; effet petit, limité au groupe avec rappels."
+  applies_to: [G18, G21]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-015
+  topic: habit
+  citation: "Zhu L, Tao Y, Zhou B, Ma H, Kaushal N, Ma X, et al. (2026). Not all cues are equal: A systematic review and three-level meta-analysis of context consistency, physical activity and habit strength. Applied psychology. Health and well-being."
+  year: 2026
+  doi: "10.1111/aphw.70204"
+  pmid: "42586550"
+  url: "https://pubmed.ncbi.nlm.nih.gov/42586550/"
+  design: "méta-analyse"
+  finding_fr: "14 études (6 069 participants) : garder le même moment et la même routine va avec une pratique plus régulière et une habitude plus forte. L'habitude est fortement liée à la pratique."
+  limits_fr: "Corrélations faibles (0,11 et 0,20) : ne prouve pas la cause."
+  applies_to: [G6]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: REC-016
+  topic: injury
+  citation: "Yoon SY, Kim YW, Shin IS, Kang S, Moon HI, Lee SC (2021). The Beneficial Effects of Eccentric Exercise in the Management of Lateral Elbow Tendinopathy: A Systematic Review and Meta-Analysis. Journal of clinical medicine."
+  year: 2021
+  doi: "10.3390/jcm10173968"
+  pmid: "34501416"
+  url: "https://pubmed.ncbi.nlm.nih.gov/34501416/"
+  design: "méta-analyse"
+  finding_fr: "6 essais (429 patients) : ajouter des exercices excentriques au traitement d'une tendinopathie latérale du coude réduit la douleur et améliore la force."
+  limits_fr: "Peu d'essais, protocoles différents. Une douleur au coude demande d'abord un diagnostic."
+  applies_to: [S2]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-017
+  topic: injury
+  citation: "Pavlova AV, Shim JSC, Moss R, Maclean C, Brandie D, Mitchell L, et al. (2023). Effect of resistance exercise dose components for tendinopathy management: a systematic review with meta-analysis. British journal of sports medicine."
+  year: 2023
+  doi: "10.1136/bjsports-2022-105754"
+  pmid: "37169370"
+  url: "https://pubmed.ncbi.nlm.nih.gov/37169370/"
+  design: "méta-analyse"
+  finding_fr: "Tendinopathies : les programmes avec charge externe font mieux en moyenne que le seul poids du corps, et ceux pratiqués moins d'une fois par jour mieux que les quotidiens."
+  limits_fr: "Doses mal décrites dans les études ; comparaisons indirectes. À adapter avec un kinésithérapeute."
+  applies_to: [S2]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-018
+  topic: strength
+  citation: "Warneke K, Lohmann LH, Behm DG, Wirth K, Keiner M, Schiemann S, et al. (2024). Effects of Chronic Static Stretching on Maximal Strength and Muscle Hypertrophy: A Systematic Review and Meta-Analysis with Meta-Regression. Sports medicine - open."
+  year: 2024
+  doi: "10.1186/s40798-024-00706-8"
+  pmid: "38637473"
+  url: "https://pubmed.ncbi.nlm.nih.gov/38637473/"
+  design: "méta-analyse"
+  finding_fr: "42 études (1 318 participants) : l'étirement statique régulier augmente un peu la force et le volume musculaire, surtout pratiqué longtemps et souvent. Il ne remplace pas la musculation."
+  limits_fr: "Effets petits, obtenus avec de longues durées d'étirement."
+  applies_to: [M7]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: REC-019
+  topic: running
+  citation: "McNulty KL, Elliott-Sale KJ, Dolan E, Swinton PA, Ansdell P, Goodall S, et al. (2020). The Effects of Menstrual Cycle Phase on Exercise Performance in Eumenorrheic Women: A Systematic Review and Meta-Analysis. Sports medicine (Auckland, N.Z.)."
+  year: 2020
+  doi: "10.1007/s40279-020-01319-3"
+  pmid: "32661839"
+  url: "https://pubmed.ncbi.nlm.nih.gov/32661839/"
+  design: "méta-analyse"
+  finding_fr: "Cycle menstruel : la performance pourrait être très légèrement plus basse en début de phase folliculaire. L'effet est trop petit pour fixer une règle générale : adapter à chaque femme."
+  limits_fr: "Qualité des études jugée faible (42 %), forte variabilité."
+  applies_to: [G5]
+  confidence: "faible"
+  verified_on: "2026-12-29"

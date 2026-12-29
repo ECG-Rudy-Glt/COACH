@@ -263,42 +263,46 @@ def serialize(s: dict[str, Any], prefs: dict[str, Any] | None = None) -> dict[st
             "day": s["day"].isoformat(), "created_at": None, "updated_at": None, "user_id": None}
 
 
+def generate_week(repo: Repo, user_id: int, today: date, weeks: int = 1, restart_cycle: bool = False) -> dict[str, Any]:
+    """Génère et enregistre les semaines à venir (écran Plan, ou préparation automatique du dimanche)."""
+    facts, goals, profile = load_profile(repo, user_id, today)
+    facts = {**facts, "history.injuries": sorted(profile.injuries)}  # zones normalisées (S2, S7) pour le choix des exercices
+    existing = repo.list_sessions(user_id, today - timedelta(days=today.weekday()), None)
+    next_monday = today + timedelta(days=7 - today.weekday())
+    # la semaine en cours n'est jamais bouleversée : on ne remplace qu'à partir de lundi prochain
+    cutoff = next_monday if (existing or today.weekday() >= 5) else today  # le week-end, on prépare la semaine suivante
+
+    def build(start: date) -> list[Any]:
+        monday0 = start - timedelta(days=start.weekday())
+        recent = repo.list_sessions(user_id, monday0 - timedelta(days=84), monday0)
+        anchor = return_anchor(last_training(repo, user_id, today), monday0)  # G22 : après un arrêt, le cycle repart après 2 semaines de reprise
+        if anchor is None and not restart_cycle:
+            anchor = continue_anchor(recent, profile.deload_cycle, monday0)
+        return plan_weeks(profile, today, weeks, start=start, anchor=anchor)
+
+    sessions = build(cutoff)
+    if not sessions and cutoff < next_monday and not (profile.red_flags or profile.no_days):  # G10 : le reste de la semaine est vide (jours passés ou bloqués) : on prépare la suivante
+        cutoff = next_monday
+        sessions = build(cutoff)
+    repo.delete_planned_from(user_id, cutoff)
+    rows = []
+    for s in sessions:
+        details = dict(s.details)
+        if "slots" in details:
+            details["slots"] = resolve(repo, details["slots"], facts)
+        rows.append({"day": s.date, "kind": s.kind, "title": s.title, "duration_min": s.duration_min,
+                     "details": details, "rules": s.rules, "notes": s.notes})
+    repo.add_sessions(user_id, rows)
+    return {"created": len(rows), "from": cutoff.isoformat(), "reason": None if rows else empty_reason(profile), "warnings": warnings(profile)}
+
+
 def build_router(get_repo: Any, require_user: Any) -> APIRouter:
     router = APIRouter(prefix="/users/{user_id}/plan", tags=["plan"])
 
     @router.post("/generate")
     def generate(body: Generate | None = None, user_id: int = Depends(require_user),
                  repo: Repo = Depends(get_repo)) -> dict[str, Any]:
-        today = date.today()
-        facts, goals, profile = load_profile(repo, user_id, today)
-        facts = {**facts, "history.injuries": sorted(profile.injuries)}  # zones normalisées (S2, S7) pour le choix des exercices
-        existing = repo.list_sessions(user_id, today - timedelta(days=today.weekday()), None)
-        next_monday = today + timedelta(days=7 - today.weekday())
-        # la semaine en cours n'est jamais bouleversée : on ne remplace qu'à partir de lundi prochain
-        cutoff = next_monday if (existing or today.weekday() >= 5) else today  # le week-end, on prépare la semaine suivante
-
-        def build(start: date) -> list[Any]:
-            monday0 = start - timedelta(days=start.weekday())
-            recent = repo.list_sessions(user_id, monday0 - timedelta(days=84), monday0)
-            anchor = return_anchor(last_training(repo, user_id, today), monday0)  # G22 : après un arrêt, le cycle repart après 2 semaines de reprise
-            if anchor is None and not (body and body.restart_cycle):
-                anchor = continue_anchor(recent, profile.deload_cycle, monday0)
-            return plan_weeks(profile, today, (body.weeks if body else 1), start=start, anchor=anchor)
-
-        sessions = build(cutoff)
-        if not sessions and cutoff < next_monday and not (profile.red_flags or profile.no_days):  # G10 : le reste de la semaine est vide (jours passés ou bloqués) : on prépare la suivante
-            cutoff = next_monday
-            sessions = build(cutoff)
-        repo.delete_planned_from(user_id, cutoff)
-        rows = []
-        for s in sessions:
-            details = dict(s.details)
-            if "slots" in details:
-                details["slots"] = resolve(repo, details["slots"], facts)
-            rows.append({"day": s.date, "kind": s.kind, "title": s.title, "duration_min": s.duration_min,
-                         "details": details, "rules": s.rules, "notes": s.notes})
-        repo.add_sessions(user_id, rows)
-        return {"created": len(rows), "from": cutoff.isoformat(), "reason": None if rows else empty_reason(profile), "warnings": warnings(profile)}
+        return generate_week(repo, user_id, date.today(), body.weeks if body else 1, bool(body and body.restart_cycle))
 
     @router.get("")
     def get_plan(weeks: int = 4, week: date | None = None, user_id: int = Depends(require_user), repo: Repo = Depends(get_repo)) -> dict[str, Any]:

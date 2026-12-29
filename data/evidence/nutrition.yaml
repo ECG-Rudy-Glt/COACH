@@ -279,3 +279,255 @@
   applies_to: [N5]
   confidence: "moyenne"
   verified_on: "2026-10-18"
+
+- id: NUT-021
+  topic: nutrition
+  citation: "Schoenfeld BJ, Aragon AA (2018). How much protein can the body use in a single meal for muscle-building? Implications for daily protein distribution. Journal of the International Society of Sports Nutrition."
+  year: 2018
+  doi: "10.1186/s12970-018-0215-1"
+  pmid: "29497353"
+  url: "https://pubmed.ncbi.nlm.nih.gov/29497353/"
+  design: "revue narrative"
+  finding_fr: "Pour maximiser la construction musculaire : viser 0,4 g/kg de protéines par repas sur au moins 4 repas, soit 1,6 g/kg par jour ; jusqu'à 0,55 g/kg par repas pour atteindre 2,2 g/kg."
+  limits_fr: "Synthèse d'études surtout aiguës ; la répartition compte moins que le total de la journée."
+  applies_to: [N2, N14]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-022
+  topic: nutrition
+  citation: "Schoenfeld BJ, Aragon AA, Krieger JW (2013). The effect of protein timing on muscle strength and hypertrophy: a meta-analysis. Journal of the International Society of Sports Nutrition."
+  year: 2013
+  doi: "10.1186/1550-2783-10-53"
+  pmid: "24299050"
+  url: "https://pubmed.ncbi.nlm.nih.gov/24299050/"
+  design: "méta-analyse"
+  finding_fr: "Prendre des protéines juste avant ou après la séance n'apporte pas de gain propre de force ou de masse une fois le total quotidien pris en compte : c'est ce total qui compte le plus."
+  limits_fr: "Méta-analyse de 2013 ; apports quotidiens souvent estimés."
+  applies_to: [N14, N15]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-023
+  topic: nutrition
+  citation: "Longland TM, Oikawa SY, Mitchell CJ, Devries MC, Phillips SM (2016). Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss: a randomized trial. The American journal of clinical nutrition."
+  year: 2016
+  doi: "10.3945/ajcn.115.119339"
+  pmid: "26817506"
+  url: "https://pubmed.ncbi.nlm.nih.gov/26817506/"
+  design: "essai contrôlé randomisé"
+  finding_fr: "40 jeunes hommes, 4 semaines de fort déficit (−40 %) avec entraînement intense : 2,4 g/kg de protéines par jour font mieux que 1,2 g/kg pour la masse maigre et la perte de graisse."
+  limits_fr: "Essai court, déficit et entraînement très poussés : ne pas reproduire ce déficit."
+  applies_to: [N2, M3]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-024
+  topic: nutrition
+  citation: "Henselmans M, Bjørnsen T, Hedderman R, Vårvik FT (2022). The Effect of Carbohydrate Intake on Strength and Resistance Training Performance: A Systematic Review. Nutrients."
+  year: 2022
+  doi: "10.3390/nu14040856"
+  pmid: "35215506"
+  url: "https://pubmed.ncbi.nlm.nih.gov/35215506/"
+  design: "revue systématique"
+  finding_fr: "49 études : manger plus de glucides n'améliore en général pas la musculation si l'on n'est pas à jeun et que la séance compte jusqu'à 10 séries par muscle. Au-delà, ou avec deux séances par jour, cela peut aider."
+  limits_fr: "Peu d'études longues avec calories égales. Ne concerne pas l'endurance."
+  applies_to: [N3, N15]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-025
+  topic: body_composition
+  citation: "Pérez-Escamilla R, Obbagy JE, Altman JM, Essery EV, McGrane MM, Wong YP, et al. (2012). Dietary energy density and body weight in adults and children: a systematic review. Journal of the Academy of Nutrition and Dietetics."
+  year: 2012
+  doi: "10.1016/j.jand.2012.01.020"
+  pmid: "22480489"
+  url: "https://pubmed.ncbi.nlm.nih.gov/22480489/"
+  design: "revue systématique"
+  finding_fr: "17 études chez l'adulte : une alimentation peu dense en énergie (légumes, fruits, aliments riches en eau) facilite la perte et le maintien du poids."
+  limits_fr: "Études jusqu'en 2011, régimes hétérogènes."
+  applies_to: [N8, N16]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: NUT-026
+  topic: health
+  citation: "GBD 2016 Alcohol Collaborators (2018). Alcohol use and burden for 195 countries and territories, 1990-2016: a systematic analysis for the Global Burden of Disease Study 2016. Lancet (London, England)."
+  year: 2018
+  doi: "10.1016/s0140-6736(18)31310-2"
+  pmid: "30146330"
+  url: "https://pubmed.ncbi.nlm.nih.gov/30146330/"
+  design: "revue systématique"
+  finding_fr: "Charge mondiale de morbidité 2016 : le risque de décès toutes causes et de cancer augmente avec la consommation d'alcool ; le niveau qui réduit le plus les dommages est zéro verre."
+  limits_fr: "Modélisation de données d'observation ; risque moyen de population."
+  applies_to: [N8, N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-027
+  topic: sleep
+  citation: "Nedeltcheva AV, Kilkus JM, Imperial J, Schoeller DA, Penev PD (2010). Insufficient sleep undermines dietary efforts to reduce adiposity. Annals of internal medicine."
+  year: 2010
+  doi: "10.7326/0003-4819-153-7-201010050-00006"
+  pmid: "20921542"
+  url: "https://pubmed.ncbi.nlm.nih.gov/20921542/"
+  design: "étude croisée"
+  finding_fr: "10 adultes en restriction calorique, 14 jours : avec 5,5 h au lit au lieu de 8,5 h, la part de graisse dans le poids perdu baisse de 55 % et la perte de masse maigre augmente de 60 %."
+  limits_fr: "Très petit effectif, adultes en surpoids, laboratoire. Sommeil très réduit."
+  applies_to: [N16]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: NUT-028
+  topic: nutrition
+  citation: "Maughan RJ, Burke LM, Dvorak J, Larson-Meyer DE, Peeling P, Phillips SM, et al. (2018). IOC consensus statement: dietary supplements and the high-performance athlete. British journal of sports medicine."
+  year: 2018
+  doi: "10.1136/bjsports-2018-099027"
+  pmid: "29540367"
+  url: "https://pubmed.ncbi.nlm.nih.gov/29540367/"
+  design: "position stand"
+  finding_fr: "Consensus du CIO : peu de compléments ont de bonnes preuves (caféine, créatine, certains tampons, nitrates). Évaluer d'abord l'alimentation, tester à l'entraînement, et tenir compte du risque de contamination."
+  limits_fr: "Pensé pour le haut niveau ; réponses très variables d'une personne à l'autre."
+  applies_to: [N16]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: NUT-029
+  topic: nutrition
+  citation: "Kreider RB, Kalman DS, Antonio J, Ziegenfuss TN, Wildman R, Collins R, et al. (2017). International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine. Journal of the International Society of Sports Nutrition."
+  year: 2017
+  doi: "10.1186/s12970-017-0173-z"
+  pmid: "28615996"
+  url: "https://pubmed.ncbi.nlm.nih.gov/28615996/"
+  design: "position stand"
+  finding_fr: "La créatine augmente les réserves musculaires et la performance à haute intensité, avec de meilleures adaptations à l'entraînement ; bien tolérée chez les personnes en bonne santé dans les études."
+  limits_fr: "Prise de position d'une société savante du secteur ; avis médical en cas de maladie rénale ou de traitement."
+  applies_to: [N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-030
+  topic: nutrition
+  citation: "Guest NS, VanDusseldorp TA, Nelson MT, Grgic J, Schoenfeld BJ, Jenkins NDM, et al. (2021). International society of sports nutrition position stand: caffeine and exercise performance. Journal of the International Society of Sports Nutrition."
+  year: 2021
+  doi: "10.1186/s12970-020-00383-4"
+  pmid: "33388079"
+  url: "https://pubmed.ncbi.nlm.nih.gov/33388079/"
+  design: "position stand"
+  finding_fr: "La caféine améliore la performance, chez les entraînés comme chez les autres ; les effets, y compris sur le sommeil et l'anxiété, varient beaucoup selon les personnes."
+  limits_fr: "Réponse individuelle et habitude de consommation. Peut dégrader le sommeil."
+  applies_to: [N16]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: NUT-031
+  topic: body_composition
+  citation: "Raber M, Liao Y, Rara A, Schembre SM, Krause KJ, Strong L, et al. (2021). A systematic review of the use of dietary self-monitoring in behavioural weight loss interventions: delivery, intensity and effectiveness. Public health nutrition."
+  year: 2021
+  doi: "10.1017/s136898002100358x"
+  pmid: "34412727"
+  url: "https://pubmed.ncbi.nlm.nih.gov/34412727/"
+  design: "revue systématique"
+  finding_fr: "59 études : noter son alimentation, en détail ou de façon allégée, accompagne le plus souvent une perte de poids supérieure au groupe témoin. Un suivi léger peut suffire."
+  limits_fr: "Adultes en surpoids ; assiduité mesurée de façons différentes, effet propre du suivi difficile à isoler."
+  applies_to: [N6, N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-032
+  topic: nutrition
+  citation: "Mountjoy M, Ackerman KE, Bailey DM, Burke LM, Constantini N, Hackney AC, et al. (2023). 2023 International Olympic Committee's (IOC) consensus statement on Relative Energy Deficiency in Sport (REDs). British journal of sports medicine."
+  year: 2023
+  doi: "10.1136/bjsports-2023-106994"
+  pmid: "37752011"
+  url: "https://pubmed.ncbi.nlm.nih.gov/37752011/"
+  design: "position stand"
+  finding_fr: "Consensus du CIO 2023 sur le déficit énergétique relatif (REDs) : manger trop peu pour son entraînement, longtemps ou fortement, nuit à la santé et à la performance, chez les femmes comme chez les hommes."
+  limits_fr: "Pas de seuil individuel simple : le diagnostic revient à un professionnel."
+  applies_to: [N1, N13, N16]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: NUT-033
+  topic: body_composition
+  citation: "Wycherley TP, Moran LJ, Clifton PM, Noakes M, Brinkworth GD (2012). Effects of energy-restricted high-protein, low-fat compared with standard-protein, low-fat diets: a meta-analysis of randomized controlled trials. The American journal of clinical nutrition."
+  year: 2012
+  doi: "10.3945/ajcn.112.044321"
+  pmid: "23097268"
+  url: "https://pubmed.ncbi.nlm.nih.gov/23097268/"
+  design: "méta-analyse"
+  finding_fr: "24 essais (1 063 personnes) à calories égales : un régime plus riche en protéines fait perdre un peu plus de poids et de graisse (−0,87 kg) et préserve mieux la masse maigre (+0,43 kg)."
+  limits_fr: "Différences modestes, 12 semaines en moyenne, surtout sans musculation."
+  applies_to: [N2, M3]
+  confidence: "élevée"
+  verified_on: "2026-12-29"
+
+- id: NUT-034
+  topic: nutrition
+  citation: "Jäger R, Heileson JL, Abou Sawan S, Dickerson BL, Leonard M, Kreider RB, et al. (2025). International Society of Sports Nutrition Position Stand: Long-Chain Omega-3 Polyunsaturated Fatty Acids. Journal of the International Society of Sports Nutrition."
+  year: 2025
+  doi: "10.1080/15502783.2024.2441775"
+  pmid: "39810703"
+  url: "https://pubmed.ncbi.nlm.nih.gov/39810703/"
+  design: "position stand"
+  finding_fr: "Oméga-3 : pas de bénéfice démontré sur la masse musculaire des jeunes adultes ; possible aide à l'endurance et à la douleur musculaire. Une alimentation riche en oméga-3 (poissons gras) relève les apports."
+  limits_fr: "Prise de position d'une société savante du secteur ; effets variables selon la dose et la durée."
+  applies_to: [N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-035
+  topic: nutrition
+  citation: "Poon ET, Iu JC, Sum WM, Wong PS, Lo KK, Ali A, et al. (2025). Dietary Nitrate Supplementation and Exercise Performance: An Umbrella Review of 20 Published Systematic Reviews with Meta-analyses. Sports medicine (Auckland, N.Z.)."
+  year: 2025
+  doi: "10.1007/s40279-025-02194-6"
+  pmid: "40085422"
+  url: "https://pubmed.ncbi.nlm.nih.gov/40085422/"
+  design: "revue systématique"
+  finding_fr: "Revue de 20 méta-analyses : les nitrates (betterave, légumes verts) allongent un peu le temps jusqu'à l'épuisement et l'endurance musculaire, sans effet clair sur les autres mesures de performance."
+  limits_fr: "Qualité des revues jugée faible à très faible."
+  applies_to: [N16]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: NUT-036
+  topic: nutrition
+  citation: "Zhang L, Quan M, Cao ZB (2019). Effect of vitamin D supplementation on upper and lower limb muscle strength and muscle power in athletes: A meta-analysis. PloS one."
+  year: 2019
+  doi: "10.1371/journal.pone.0215826"
+  pmid: "31039170"
+  url: "https://pubmed.ncbi.nlm.nih.gov/31039170/"
+  design: "méta-analyse"
+  finding_fr: "Vitamine D chez les sportifs : pas d'effet global sur la force ; un gain possible pour le bas du corps, surtout chez ceux qui s'entraînent en intérieur."
+  limits_fr: "Peu d'athlètes, protocoles différents. Se supplémenter se décide sur avis médical."
+  applies_to: [N16]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: NUT-037
+  topic: nutrition
+  citation: "Sim M, Garvican-Lewis LA, Cox GR, Govus A, McKay AKA, Stellingwerff T, et al. (2019). Iron considerations for the athlete: a narrative review. European journal of applied physiology."
+  year: 2019
+  doi: "10.1007/s00421-019-04157-y"
+  pmid: "31055680"
+  url: "https://pubmed.ncbi.nlm.nih.gov/31055680/"
+  design: "revue narrative"
+  finding_fr: "La carence en fer touche environ 15 à 35 % des groupes de sportives et 5 à 11 % des sportifs ; l'effort augmente l'hepcidine, qui freine l'absorption du fer."
+  limits_fr: "Revue narrative. Une supplémentation ne se décide qu'après une prise de sang."
+  applies_to: [N16]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: NUT-038
+  topic: body_composition
+  citation: "Siedler MR, Lewis MH, Trexler ET, Lamadrid P, Waddell BJ, Bishop SF, et al. (2023). The Effects of Intermittent Diet Breaks during 25% Energy Restriction on Body Composition and Resting Metabolic Rate in Resistance-Trained Females: A Randomized Controlled Trial. Journal of human kinetics."
+  year: 2023
+  doi: "10.5114/jhk/159960"
+  pmid: "37181269"
+  url: "https://pubmed.ncbi.nlm.nih.gov/37181269/"
+  design: "essai contrôlé randomisé"
+  finding_fr: "38 femmes entraînées en déficit de 25 % : une semaine à l'équilibre toutes les deux semaines ne change ni la composition corporelle ni le métabolisme, mais peut limiter la perte de contrôle alimentaire."
+  limits_fr: "Femmes seulement, 6 semaines de déficit."
+  applies_to: [N4]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"

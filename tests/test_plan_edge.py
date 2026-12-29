@@ -195,7 +195,9 @@ def test_a_short_declared_maximum_trims_accessories_and_says_so():
     for s in sessions:
         roles = [sl["role"] for sl in s.details["slots"]]
         assert roles[0] == "compound" and s.duration_min <= 45 * E.CAP_TOLERANCE
-        assert any("raccourcie" in n for n in s.notes)
+        assert len(roles) >= 4
+        if s.kind == "strength_upper":  # la séance jambes tient telle quelle
+            assert any("raccourcie" in n for n in s.notes) and any("enchaînés" in n for n in s.notes)
 
 
 # ---------- (1) semaine terminée, génération en fin de semaine ----------

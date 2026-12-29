@@ -314,7 +314,7 @@ def checkin(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today: date)
 def weekly_digest(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today: date) -> bool:
     """Mail de conseils par discipline, au plus un tous les 6 jours."""
     prefs = repo.get_prefs(user_id)
-    if not (prefs["email_enabled"] and prefs["email"]) or _recent(repo.last_notify(user_id, "digest", ok_only=False), DIGEST_GAP_DAYS):
+    if not (prefs["email_enabled"] and prefs["email"]) or _recent(repo.last_notify(user_id, "digest"), DIGEST_GAP_DAYS):
         return False
     sports = current_facts(repo.list_facts(user_id)).get("sports.practiced") or []
     disciplines = [DISCIPLINES[s] for s in sports if s in DISCIPLINES]
@@ -323,32 +323,46 @@ def weekly_digest(repo: Repo, llm: Any, notifier: Notifier, user_id: int, today:
     if plan_interrupted(repo, user_id, today):  # pas de conseils de cycle sur un plan arrêté : un mail court, sans IA, pour relancer
         subject, text = paused_digest(repo, user_id, today)
         return deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
+    from app.coach.week_ahead import goals_text
     from app.nutrition.api import week_summary
 
+    goals = goals_text(repo, user_id, today)  # chiffres du moteur, présents que l'IA réponde ou non
+    head = goals + "\n\n" if goals else ""
     references, payload = service.split_context({**service.build_context(repo, user_id, today), "disciplines": disciplines, "nutrition": week_summary(repo, user_id, today)})
     system = CachedSystem(prompts.get("digest", DIGEST_SYSTEM) + prompts.get("sources_rule", service.SOURCES_RULE) + prompts.get("digest_nutrition", DIGEST_NUTRITION) + references)
     out = _ask(repo, llm, user_id, "digest", system, payload, 1400, today)
     if not out or not isinstance(out.get("sections"), list):
         subject, text = fallback_digest(repo, user_id, today)  # le mail part toujours, même si l'IA échoue
-        return deliver(repo, notifier, user_id, "digest", "email", subject, text, prefs)
+        return deliver(repo, notifier, user_id, "digest", "email", subject, head + text, prefs)
     lines = [str(out.get("intro") or "").strip(), ""]
     for sec in out["sections"][:6]:
         if isinstance(sec, dict) and isinstance(sec.get("tips"), list):
             lines += [str(sec.get("discipline") or "").strip().upper(), *[f"- {str(t).strip()}" for t in sec["tips"][:4]], ""]
     lines.append(str(out.get("closing") or "").strip())
     subject = str(out.get("subject") or i18n.tr("Vos conseils de la semaine")).strip()[:90]
-    return deliver(repo, notifier, user_id, "digest", "email", subject, "\n".join(lines).strip(), prefs)
+    return deliver(repo, notifier, user_id, "digest", "email", subject, head + "\n".join(lines).strip(), prefs)
+
+
+def _failed_since(repo: Repo, user_id: int, kind: str, days: int) -> bool:
+    return _recent(repo.last_notify(user_id, kind, ok_only=False), days) and not _recent(repo.last_notify(user_id, kind), days)
 
 
 def run_once(repo: Repo, llm: Any, notifier: Notifier, now: datetime | None = None) -> dict[str, int]:
+    from app.coach.week_ahead import prepare
+
     now = now or datetime.now(ZoneInfo("Europe/Paris"))
     sent = 0
     for uid in repo.list_notify_users():
         try:
             with i18n.use(repo.get_language(uid)):  # prompts, notifications et mails dans la langue choisie par l'utilisateur
                 sent += 1 if checkin(repo, llm, notifier, uid, now.date()) else 0
-                if now.weekday() == 6:  # dimanche : mail de conseils
-                    sent += 1 if weekly_digest(repo, llm, notifier, uid, now.date()) else 0
+                sunday = now.date() - timedelta(days=(now.weekday() + 1) % 7)
+                if now.weekday() == 6:  # dimanche : semaine suivante préparée si elle est vide, puis mail des objectifs et conseils
+                    if repo.get_prefs(uid)["auto_week"] and not plan_interrupted(repo, uid, sunday):
+                        prepare(repo, uid, sunday)
+                    sent += 1 if weekly_digest(repo, llm, notifier, uid, sunday) else 0
+                elif now.weekday() == 0 and _failed_since(repo, uid, "digest", 2):  # lundi : le mail du dimanche n'est pas parti, on le renvoie
+                    sent += 1 if weekly_digest(repo, llm, notifier, uid, sunday) else 0
         except Exception as e:  # une erreur ne doit jamais arrêter les autres utilisateurs
             log.warning("notifications utilisateur %s : %s", uid, type(e).__name__)
     return {"sent": sent}

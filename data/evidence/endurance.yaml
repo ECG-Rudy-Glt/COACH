@@ -435,3 +435,45 @@
   applies_to: [M10]
   confidence: faible
   verified_on: "2026-10-21"
+
+- id: RUN-015
+  topic: running
+  citation: "Muñoz I, Seiler S, Bautista J, España J, Larumbe E, Esteve-Lanao J (2014). Does polarized training improve performance in recreational runners? International journal of sports physiology and performance."
+  year: 2014
+  doi: "10.1123/ijspp.2012-0350"
+  pmid: "23752040"
+  url: "https://pubmed.ncbi.nlm.nih.gov/23752040/"
+  design: "essai contrôlé randomisé"
+  finding_fr: "30 coureurs amateurs, 10 semaines : les programmes à dominante facile (environ 77 % en zone 1, 20 % en zone 3) et ceux au seuil améliorent tous deux le 10 km ; les auteurs suggèrent un avantage pour le premier."
+  limits_fr: "Petit effectif ; intensités réellement suivies variables selon les coureurs."
+  applies_to: [C1, C11]
+  confidence: "faible"
+  verified_on: "2026-12-29"
+
+- id: RUN-016
+  topic: running
+  citation: "Eihara Y, Takao K, Sugiyama T, Maeo S, Terada M, Kanehisa H, et al. (2022). Heavy Resistance Training Versus Plyometric Training for Improving Running Economy and Running Time Trial Performance: A Systematic Review and Meta-analysis. Sports medicine - open."
+  year: 2022
+  doi: "10.1186/s40798-022-00511-1"
+  pmid: "36370207"
+  url: "https://pubmed.ncbi.nlm.nih.gov/36370207/"
+  design: "méta-analyse"
+  finding_fr: "22 études : la musculation lourde améliore un peu l'économie de course et le chrono, plus que la pliométrie, surtout avec des charges d'au moins 90 % du 1RM et sur une durée plus longue."
+  limits_fr: "Effets petits, intervalles de confiance larges."
+  applies_to: [I1, M2]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"
+
+- id: RUN-017
+  topic: running
+  citation: "Milanović Z, Sporiš G, Weston M (2015). Effectiveness of High-Intensity Interval Training (HIT) and Continuous Endurance Training for VO2max Improvements: A Systematic Review and Meta-Analysis of Controlled Trials. Sports medicine (Auckland, N.Z.)."
+  year: 2015
+  doi: "10.1007/s40279-015-0365-0"
+  pmid: "26243014"
+  url: "https://pubmed.ncbi.nlm.nih.gov/26243014/"
+  design: "méta-analyse"
+  finding_fr: "Endurance continue et fractionné intensif améliorent tous deux nettement la VO2max d'adultes jeunes à d'âge moyen ; le gain est un peu plus grand avec le fractionné."
+  limits_fr: "Avantage du fractionné petit, plus net chez les moins entraînés. Ne porte pas sur les blessures."
+  applies_to: [C1, C11]
+  confidence: "moyenne"
+  verified_on: "2026-12-29"

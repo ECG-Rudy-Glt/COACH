@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from statistics import median
 from typing import Any
 
+from app.plan import strength as S
 from app.plan import trajectory as T
 from app.stats.progress import e1rm, valid_sets
 
@@ -107,13 +108,13 @@ def recent_run_minutes(activities: list[dict[str, Any]], today: date) -> float:
 
 
 def strength_ratio(sessions: list[dict[str, Any]]) -> float | None:
-    """G24 : durée réelle des séances de musculation du plan / durée estimée (35 min + 6 min par exercice), médiane des 8 dernières ; None sous 3 mesures."""
+    """G24 : durée réelle des séances de musculation du plan / durée estimée (M22), médiane des 8 dernières ; None sous 3 mesures."""
     rows = sorted((s for s in sessions if s["status"] == "done" and s["kind"].startswith("strength_")), key=lambda s: s["day"])
     ratios = []
     for s in rows:
         d, minutes = s.get("details") or {}, (s.get("logged") or {}).get("minutes")
         if d.get("slots") and not d.get("short") and isinstance(minutes, int | float) and not isinstance(minutes, bool) and minutes >= 15:
-            ratios.append(minutes / (35 + 6 * len(d["slots"])))
+            ratios.append(minutes / S.estimate_minutes(d["slots"]))
     return round(min(max(median(ratios[-8:]), RATIO_RANGE[0]), RATIO_RANGE[1]), 2) if len(ratios) >= 3 else None
 
 

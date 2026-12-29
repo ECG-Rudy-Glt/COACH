@@ -80,6 +80,16 @@ def _s(pattern: str, role: str, base: int, top: int, reps: str | tuple[str, ...]
     return Slot(pattern, role, base, top, (reps,) if isinstance(reps, str) else tuple(reps), technique)
 
 
+# M22 : durée d'une séance, série par série (minutes) ; les exercices d'une paire s'enchaînent quand le temps manque.
+WARMUP_MIN, SETUP_MIN, SET_MIN = 6.0, 1.0, 0.7  # échauffement spécifique, installation par exercice, durée d'une série
+REST_MIN = {"compound": 2.25, "accessory": 1.25, "core": 0.75}
+PAIR_REST_MIN = 1.5  # repos après les deux exercices d'une paire
+PAIR_REST = "1 min 30 après les deux exercices"
+# Paires de muscles différents ; le premier mouvement de la séance n'est jamais apparié (la force y passe avant le temps gagné).
+PAIRS: dict[str, list[tuple[str, str]]] = {"upper_a": [("v_pull", "v_press"), ("lateral", "triceps")], "upper_b": [("incline_press", "h_pull"), ("biceps", "triceps"), ("rear_delt", "core")],
+                                           "lower": [("single_leg", "calves")], "full": [("h_press", "h_pull"), ("v_press", "core")]}
+MIN_PAIRED = 2  # une paire réduite à un seul exercice redevient une série classique
+
 LAST_SET = "Dernière série : poussez jusqu'à 0-1 répétition en réserve."
 # Séances types : mouvement principal plus lourd et plus volumineux, secondaires intermédiaires, accessoires plus longs ; les fourchettes de
 # répétitions s'alourdissent d'une semaine à l'autre du bloc, puis la semaine allégée repart facile.
@@ -89,14 +99,14 @@ TEMPLATES: dict[str, list[Slot]] = {
                 _s("h_pull", "compound", 3, 4, ("10-12", "8-10", "6-8")), _s("lateral", "accessory", 3, 5, ("15-20", "12-15", "12-15"), LAST_SET),
                 _s("triceps", "accessory", 2, 3, ("12-15", "10-15", "10-12"), LAST_SET), _s("core", "core", 2, 3, "30-45 s")],
     "upper_b": [_s("v_pull", "compound", 4, 5, ("8-12", "6-10", "5-8"), "Série lourde en premier, puis séries un peu plus légères (−5 à −10 %)."),
-                _s("incline_press", "compound", 3, 4, ("8-12", "6-10", "6-8")), _s("h_pull", "compound", 3, 4, ("10-12", "8-10", "8-10")),
+                _s("incline_press", "compound", 4, 5, ("8-12", "6-10", "6-8")), _s("h_pull", "compound", 3, 4, ("10-12", "8-10", "8-10")),
                 _s("rear_delt", "accessory", 3, 4, ("15-20", "12-20", "12-15"), LAST_SET),
-                _s("biceps", "accessory", 2, 3, ("12-15", "10-12", "8-12"), "En superset avec le triceps : enchaînez sans repos, puis reposez-vous 1 min."),
-                _s("triceps", "accessory", 2, 3, ("12-15", "10-15", "10-12"), "En superset avec le biceps : enchaînez sans repos, puis reposez-vous 1 min."),
+                _s("biceps", "accessory", 2, 3, ("12-15", "10-12", "8-12"), LAST_SET),
+                _s("triceps", "accessory", 2, 3, ("12-15", "10-15", "10-12"), LAST_SET),
                 _s("core", "core", 2, 3, "30-45 s")],
     "lower": [_s("squat", "compound", 3, 4, ("6-8", "5-6", "4-6"), "Charge lourde, descente contrôlée, aucune série à l'échec."),
-              _s("hinge", "compound", 3, 4, ("8", "6-8", "5-6")), _s("single_leg", "accessory", 2, 3, ("10-12", "8-10", "8-10")),
-              _s("calves", "accessory", 3, 4, ("12-15", "10-15", "10-12"), LAST_SET), _s("core", "core", 2, 3, "30-45 s")],
+              _s("hinge", "compound", 4, 4, ("8", "6-8", "5-6")), _s("single_leg", "accessory", 3, 3, ("10-12", "8-10", "8-10")),
+              _s("calves", "accessory", 4, 4, ("12-15", "10-15", "10-12"), LAST_SET), _s("core", "core", 2, 3, "30-45 s")],
     "full": [_s("squat", "compound", 3, 4, ("6-8", "5-6", "4-6")), _s("h_press", "compound", 4, 5, ("8-10", "6-8", "5-6")),
              _s("h_pull", "compound", 3, 4, ("10-12", "8-10", "6-8")), _s("hinge", "compound", 2, 3, ("8", "6-8", "5-6")),
              _s("v_press", "accessory", 2, 3, ("10-12", "8-10", "8-10"), LAST_SET), _s("core", "core", 2, 3, "30-45 s")],
@@ -107,7 +117,7 @@ KIND = {"upper_a": "strength_upper", "upper_b": "strength_upper", "lower": "stre
 # Intensité par semaine du bloc : on se rapproche de l'échec, puis semaine allégée très facile. Équivalence RIR -> RPE.
 RIR_COMPOUND = ["2-3", "2", "1-2"]
 RIR_ACCESSORY = ["2-3", "1-2", "0-2"]
-RPE = {"2-3": "7-8", "2": "8", "1-2": "8-9", "0-2": "8-10", "4": "6"}
+RPE = {"3": "7", "2-3": "7-8", "2": "8", "1-2": "8-9", "0-2": "8-10", "4": "6"}
 REST = {"compound": "2 à 3 min", "accessory": "1 à 1 min 30", "core": "45 s"}
 WHY = {
     "h_press": "Mouvement de base pour les pectoraux, l'avant des épaules et les triceps : c'est lui qui porte la progression de charge.",
@@ -158,6 +168,79 @@ def session_plan(variant: str, maintenance: bool, build: int = 0, n_build: int =
         out.append({"pattern": sl.pattern, "muscle": muscle, "role": sl.role, "sets": str(sets), "reps": reps, "rir": rir,
                     "rpe": RPE.get(rir, ""), "rest": REST[sl.role], "cue": cue, "why": WHY[sl.pattern], "technique": sl.technique})
     return out
+
+
+def estimate_minutes(slots: list[dict[str, Any]]) -> float:
+    """M22 : durée estimée d'une séance d'après ses séries, ses repos et ses paires."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    total = WARMUP_MIN
+    for sl in slots:
+        if sl.get("pair"):
+            groups.setdefault(sl["pair"], []).append(sl)
+        else:
+            groups[f"_{len(groups)}"] = [sl]
+    for g in groups.values():
+        total += SETUP_MIN * len(g)
+        sets = [int(sl["sets"]) for sl in g]
+        if len(g) >= MIN_PAIRED:
+            total += SET_MIN * sum(sets) + PAIR_REST_MIN * max(sets)
+        else:
+            total += sets[0] * (SET_MIN + REST_MIN[g[0]["role"]])
+    return total
+
+
+def _pair_up(slots: list[dict[str, Any]], variant: str) -> None:
+    by = {sl["pattern"]: sl for sl in slots}
+    for i, (a, b) in enumerate(PAIRS.get(variant, []), 1):
+        if a in by and b in by and by[a] is not slots[0] and by[b] is not slots[0]:
+            for sl in (by[a], by[b]):
+                sl["pair"], sl["rest"] = str(i), PAIR_REST
+
+
+def unpair_singles(slots: list[dict[str, Any]]) -> None:
+    """Un exercice dont le partenaire a été retiré reprend son repos habituel."""
+    count: dict[str, int] = {}
+    for sl in slots:
+        if sl.get("pair"):
+            count[sl["pair"]] = count.get(sl["pair"], 0) + 1
+    for sl in slots:
+        if sl.get("pair") and count[sl["pair"]] < MIN_PAIRED:
+            del sl["pair"]
+            sl["rest"] = REST[sl["role"]]
+
+
+def fit(slots: list[dict[str, Any]], variant: str, limit: float, ratio: float = 1.0) -> tuple[list[dict[str, Any]], bool]:
+    """M22 : fait tenir la séance dans `limit` minutes. On gagne d'abord du temps (paires), puis on retire des séries, et un exercice en dernier recours.
+
+    Retourne (créneaux, séries ou exercices retirés ?). Au moins 2 séries par exercice et 2 exercices."""
+    def over() -> bool:
+        return estimate_minutes(slots) * ratio > limit
+
+    if not over():
+        return slots, False
+    _pair_up(slots, variant)
+    trimmed = False
+    while over():
+        trimmed = True
+        extra = [sl for sl in slots if sl["role"] != "compound" and int(sl["sets"]) > 2]
+        heavy = [sl for sl in slots[1:] if sl["role"] == "compound" and int(sl["sets"]) > 3]
+        core = [sl for sl in slots if sl["role"] == "core"]
+        if variant.startswith("upper") and core:  # le gainage reste dans la séance de jambes
+            slots.remove(core[0])
+        elif extra or heavy:
+            pick = max(extra or heavy, key=lambda sl: (int(sl["sets"]), slots.index(sl)))
+            pick["sets"] = str(int(pick["sets"]) - 1)
+        elif int(slots[0]["sets"]) > 3:
+            slots[0]["sets"] = str(int(slots[0]["sets"]) - 1)
+        elif any(int(sl["sets"]) > 2 for sl in slots[1:]):
+            pick = max(slots[1:], key=lambda sl: (int(sl["sets"]), slots.index(sl)))
+            pick["sets"] = str(int(pick["sets"]) - 1)
+        elif len(slots) > 2:
+            slots.remove(next((sl for r in ("accessory", "core") for sl in reversed(slots) if sl["role"] == r), slots[-1]))
+        else:
+            break
+        unpair_singles(slots)
+    return slots, trimmed
 
 
 def allowed_equipment(facts: dict[str, Any]) -> set[str] | None:
@@ -299,4 +382,9 @@ def resolve(repo: Repo, slots: list[dict[str, Any]], facts: dict[str, Any]) -> l
         if "exercise" not in item and avoid and slot["pattern"] in ("triceps", "biceps"):
             continue  # zone douloureuse déclarée : pas d'isolation du bras plutôt qu'un exercice qui charge la zone
         out.append(item)
+    unpair_singles(out)
+    for item in out:  # nom de l'exercice à enchaîner, affiché dans la séance
+        mate = next((o for o in out if o is not item and item.get("pair") and o.get("pair") == item["pair"]), None)
+        if mate:
+            item["pair_with"] = (mate.get("exercise") or {}).get("name") or mate["pattern"]
     return out
